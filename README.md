@@ -2,6 +2,8 @@
 
 A cozy game about a small house robot and a lot of mess.
 
+**[Play the test floor](https://tidybit-two.vercel.app)** (needs a keyboard and mouse)
+
 ![Bit, an orange robot shaped like a 1970s radio, waving](art/concepts/bit-three-quarter.png)
 
 You drive Bit around a home and do the chores: dishes, laundry, watering, and looking after the people
