@@ -1,0 +1,10 @@
+[
+  { "name": "enamel", "colour": "#FF5A1F", "roughness": 0.36, "metalness": 0, "coat": 0.7 },
+  { "name": "cream", "colour": "#F4F1E8", "roughness": 0.5, "metalness": 0, "coat": 0.2 },
+  { "name": "cobalt", "colour": "#1769E0", "roughness": 0.52, "metalness": 0, "coat": 0.1 },
+  { "name": "ink", "colour": "#1B1A18", "roughness": 0.68, "metalness": 0, "coat": 0 },
+  { "name": "steel", "colour": "#B9BCC0", "roughness": 0.28, "metalness": 1, "coat": 0 },
+  { "name": "oak", "colour": "#C98F55", "roughness": 0.5, "metalness": 0, "coat": 0.35 },
+  { "name": "glass", "colour": "#100E0D", "roughness": 0.12, "metalness": 0, "coat": 1 },
+  { "name": "brass", "colour": "#D9A441", "roughness": 0.3, "metalness": 1, "coat": 0 }
+]

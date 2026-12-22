@@ -1,0 +1,174 @@
+import { angleDelta, JOG_SPEED, WALK_SPEED } from './motion';
+
+/** Sideways distance from the middle of the body to each foot. */
+export const FOOT_SPREAD = 0.13;
+
+const CREEP = 0.2;
+const SETTLE_DISTANCE = 0.02;
+const SETTLE_TURN = 0.3;
+
+export interface BodyPose {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vz: number;
+  yaw: number;
+  grounded: boolean;
+}
+
+export type Side = 'left' | 'right';
+
+export interface Foot {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** Positive points the toe down. */
+  pitch: number;
+  planted: boolean;
+}
+
+interface Swing {
+  t: number;
+  duration: number;
+  fromX: number;
+  fromZ: number;
+  fromYaw: number;
+}
+
+export interface Gait {
+  left: Foot;
+  right: Foot;
+  /** Feet that touched down during the last step, for sound and dust. */
+  landed: Side[];
+  swing: Record<Side, Swing>;
+  next: Side;
+  airborne: boolean;
+}
+
+const SIDES: readonly Side[] = ['left', 'right'];
+const other = (side: Side): Side => (side === 'left' ? 'right' : 'left');
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export function createGait(): Gait {
+  const foot = (sign: number): Foot => ({
+    x: FOOT_SPREAD * sign, y: 0, z: 0, yaw: 0, pitch: 0, planted: true,
+  });
+  const swing = (): Swing => ({ t: 1, duration: 1, fromX: 0, fromZ: 0, fromYaw: 0 });
+  return {
+    left: foot(1),
+    right: foot(-1),
+    landed: [],
+    swing: { left: swing(), right: swing() },
+    next: 'left',
+    airborne: false,
+  };
+}
+
+function home(body: BodyPose, side: Side) {
+  const sign = side === 'left' ? FOOT_SPREAD : -FOOT_SPREAD;
+  return { x: body.x + Math.cos(body.yaw) * sign, z: body.z - Math.sin(body.yaw) * sign };
+}
+
+function swingTime(speed: number): number {
+  return speed <= WALK_SPEED
+    ? mix(0.22, 0.17, speed / WALK_SPEED)
+    : mix(0.17, 0.12, Math.min((speed - WALK_SPEED) / (JOG_SPEED - WALK_SPEED), 1));
+}
+
+export function stepGait(g: Gait, body: BodyPose, dt: number): void {
+  g.landed = [];
+  if (!body.grounded) return dangle(g, body, dt);
+  if (g.airborne) return touchDown(g);
+
+  const speed = Math.hypot(body.vx, body.vz);
+  for (const side of SIDES) if (!g[side].planted) carry(g, side, body, speed, dt);
+
+  const side = speed > CREEP ? strideFoot(g, body, speed) : settleFoot(g, body);
+  if (side) lift(g, side, speed);
+}
+
+function dangle(g: Gait, body: BodyPose, dt: number): void {
+  g.airborne = true;
+  const ease = 1 - Math.exp(-20 * dt);
+  for (const side of SIDES) {
+    const foot = g[side];
+    const under = home(body, side);
+    foot.planted = false;
+    foot.x = mix(foot.x, under.x, ease);
+    foot.z = mix(foot.z, under.z, ease);
+    foot.y = body.y;
+    foot.yaw += angleDelta(foot.yaw, body.yaw) * ease;
+    foot.pitch = mix(foot.pitch, 0.35, ease);
+  }
+}
+
+function touchDown(g: Gait): void {
+  g.airborne = false;
+  for (const side of SIDES) plant(g, side);
+}
+
+function plant(g: Gait, side: Side): void {
+  const foot = g[side];
+  foot.y = 0;
+  foot.pitch = 0;
+  foot.planted = true;
+  g.landed.push(side);
+}
+
+function carry(g: Gait, side: Side, body: BodyPose, speed: number, dt: number): void {
+  const foot = g[side];
+  const swing = g.swing[side];
+  swing.t = Math.min(swing.t + dt / swing.duration, 1);
+
+  // Aim half a stance ahead of where the hip will be, so the foot passes under the body mid-stance.
+  const lead = (1 - swing.t) * swing.duration + swingTime(speed) / 2;
+  const under = home(body, side);
+  const ease = swing.t * swing.t * (3 - 2 * swing.t);
+  foot.x = mix(swing.fromX, under.x + body.vx * lead, ease);
+  foot.z = mix(swing.fromZ, under.z + body.vz * lead, ease);
+  foot.yaw = swing.fromYaw + angleDelta(swing.fromYaw, body.yaw) * ease;
+
+  const effort = Math.min(speed / WALK_SPEED, 1.6);
+  foot.y = Math.sin(Math.PI * swing.t) * (0.035 + 0.035 * effort);
+  foot.pitch = Math.sin(Math.PI * 2 * swing.t) * 0.4 * effort;
+  if (swing.t === 1) plant(g, side);
+}
+
+function strideFoot(g: Gait, body: BodyPose, speed: number): Side | null {
+  const side = g.next;
+  const mate = other(side);
+  if (!g[side].planted) return null;
+  const mateNearlyDown = speed > WALK_SPEED * 1.3 && g.swing[mate].t > 0.8;
+  if (!g[mate].planted && !mateNearlyDown) return null;
+
+  const under = home(body, side);
+  const behind = ((under.x - g[side].x) * body.vx + (under.z - g[side].z) * body.vz) / speed;
+  const astray = Math.hypot(under.x - g[side].x, under.z - g[side].z) > 0.2;
+  return behind > speed * swingTime(speed) * 0.3 || astray ? side : null;
+}
+
+function settleFoot(g: Gait, body: BodyPose): Side | null {
+  if (!g.left.planted || !g.right.planted) return null;
+  const offBy = (side: Side) => {
+    const under = home(body, side);
+    return Math.hypot(under.x - g[side].x, under.z - g[side].z);
+  };
+  const side = offBy('left') >= offBy('right') ? 'left' : 'right';
+  const twisted = Math.abs(angleDelta(g[side].yaw, body.yaw)) > SETTLE_TURN;
+  return offBy(side) > SETTLE_DISTANCE || twisted ? side : null;
+}
+
+function lift(g: Gait, side: Side, speed: number): void {
+  const foot = g[side];
+  foot.planted = false;
+  g.swing[side] = {
+    t: 0,
+    duration: swingTime(speed),
+    fromX: foot.x,
+    fromZ: foot.z,
+    fromYaw: foot.yaw,
+  };
+  g.next = other(side);
+}

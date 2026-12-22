@@ -1,0 +1,10 @@
+node_modules
+dist
+.vercel
+.env*
+test-results
+playwright-report
+*.blend
+*.blend1
+__pycache__
+.claude/settings.local.json

@@ -1,0 +1,54 @@
+# tidybit
+
+A cozy game about a small house robot and a lot of mess.
+
+![Bit, an orange robot shaped like a 1970s radio, waving](art/concepts/bit-three-quarter.png)
+
+You drive Bit around a home and do the chores: dishes, laundry, watering, and looking after the people
+who live there. It runs in the browser.
+
+**Where it is now:** Bit walks, jogs, hops, reaches and pulls faces on a test floor. The kitchen comes
+next. The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
+
+## Controls
+
+| Key | Does |
+| --- | --- |
+| W A S D or arrows | Walk |
+| Shift | Jog |
+| Space | Hop |
+| Hold click | Reach for that spot |
+| Right drag | Look around |
+| E | Belly drawer |
+| 1 to 8 | Moods |
+| M | Sound on or off |
+
+## Run it
+
+Needs Node 22 and pnpm.
+
+```
+pnpm install
+pnpm dev
+```
+
+| Command | Does |
+| --- | --- |
+| `pnpm build` | Checks types and builds into `dist` |
+| `pnpm test` | Tests the movement rules |
+| `pnpm play` | Plays the built game in Chrome (run `pnpm build` first) |
+
+To rebuild the model, install Blender 5.3 and follow the note at the top of
+[art/blender/bit.py](art/blender/bit.py). The game loads the soft-shadow image as WebP:
+
+```
+ffmpeg -i art/blender/bit-ao.png -quality 88 public/assets/bit-ao.webp
+```
+
+## More
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code fits together
+- [docs/ART-BIBLE.md](docs/ART-BIBLE.md): colours, type and what makes Bit look like Bit
+- [CREDITS.md](CREDITS.md): fonts, libraries and influences
+
+Code is [MIT](LICENSE). Models, pictures and sounds are [CC BY 4.0](LICENSE-ASSETS).
