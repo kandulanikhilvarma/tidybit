@@ -22,9 +22,13 @@ flowchart LR
   Bit --> sounds[audio/bitSounds]
   Bit --> puffs[world/Puffs]
   Bit --> grime[counters/Grime]
-  grime --> dirt[counters/dirt]
+  grime --> dirt[chores/dirt]
   dirt --> hint[counters/WipeHint]
   grime --> chore[game/chore]
+  washing[dishes/washing] --> dishes[dishes/Dishes]
+  washing --> dirt
+  dishes --> Bit
+  dishes --> chore
   chore --> note[ui/ChoreNote]
 ```
 
@@ -51,7 +55,7 @@ flowchart LR
 | `src/input`, `src/camera`, `src/audio` | Keys and clicks, camera, sounds made in code |
 | `src/world` | The place Bit stands in |
 | `src/game` | Rules every chore shares: when it is over, which stars it earned |
-| `src/chores` | One folder per chore: goals, rules, and what only that chore draws |
+| `src/chores` | One folder per chore: goals, rules, and what only that chore draws. `dirt.ts` and `stains.ts` are shared |
 | `src/ui` | Wordmark and chore note |
 | `art/blender` | Scripts that build the models |
 | `art/concepts` | Pictures of the models |
@@ -122,6 +126,31 @@ At 75% the remaining grime starts to glow. At 95% the rest goes by itself.
 
 `worktop.ts` lists what stands on the worktops by hand. Move something in `kitchen.py` and that list needs the same change.
 
+## Washing up
+
+Five dishes wait in the sink. Pressing the sink gives Bit an errand with `wash` set, and it stays there until the last
+dish is racked or the player sends Bit away. `dishes/washing.ts` runs one dish at a time and knows nothing about 3D:
+
+| Phase | What happens | Ends when |
+| --- | --- | --- |
+| `lift` | The dish comes out of the water | It is up |
+| `scrub` | The sponge follows the pointer. Each dish has its own `dirt` grid, the same kind the worktops use | It is 95% clean, or the player presses the tap from 60% |
+| `soapy` | Waits for the tap | The tap is pressed |
+| `rinse` | The dish goes under the water and the suds run off | About a second and a half later |
+| `rack` | The dish follows a drag along a path to its slot. A plain click takes it there too | It lands |
+
+- Walking off puts the dish back in the sink, as clean as it was.
+- Food on a dish takes nearly twice the rubbing of grime on a worktop, or a small saucer would be clean before the
+  player had gone round it once.
+- `createRounds` adds up how far the strokes turn. Scrubbing to and fro cancels out, so only circles count.
+- Close to the rack the dish slides home by itself. It only chips if it arrives faster than 2.5 m/s.
+- `Dishes.tsx` draws all of it and runs before `Bit` in the frame. It tells Bit where to stand (`stage.bench`) and where each
+  hand goes (`stage.grips`). The left hand holds the rim and the right one the sponge.
+- The camera comes closer than it does for wiping. It turns to the rack while the water is still running, so it stands
+  still by the time the player drags.
+- `DishHint` puts one tag at a time next to the thing to use. After the first dish it only shows when the player has
+  waited four seconds.
+
 ## Chores and stars
 
 A chore is a plain object: a name, a fresh `start()` state, a test for when it is `over`, and one goal for each
@@ -129,21 +158,22 @@ star. `createRun` in `game/chore.ts` plays it. The chore's code writes what happ
 `run.check()`, which hands back any star just earned. Nothing in `src/game` or a `rules.ts` file knows about 3D,
 sound or the page.
 
-| Star | Means | On the worktops |
-| --- | --- | --- |
-| Done | The job is finished. Always given | 75% clean |
-| Neat | It meets the standard in the game plan | 95% clean |
-| Flourish | It was done with style | 8 wipes or fewer. One press is one wipe, if it took something off |
+| Star | Means | On the worktops | At the sink |
+| --- | --- | --- | --- |
+| Done | The job is finished. Always given | 75% clean | All 5 in the rack |
+| Neat | It meets the standard in the game plan | 95% clean | No spots, nothing chipped |
+| Flourish | It was done with style | 8 wipes or fewer. One press is one wipe, if it took something off | Every dish scrubbed once round, one way |
 
 - Stars come in order, so a sloppy job gets no flourish however quick it was.
 - Flourish is decided only when the chore is over, because style can still slip before then.
-- A scripted careful player cleaned everything in 2 wipes and a hasty one took 12, which is where the 8 comes from.
+- On the worktops, a scripted careful player cleaned everything in 2 wipes and a hasty one took 12, which is where the 8 comes from.
 - Stars are never taken away, and no rule can fail a chore.
 - Turning stars off hides the goals and the bells. The chore plays the same, and the stars are still counted, so
   turning them back on shows what was earned.
 
 To add a chore, make `src/chores/<name>/rules.ts` with a `Chore` in it, create a run for it on the `Stage`, and
-test the rules in `tests`. `ChoreNote` shows the worktops only for now.
+test the rules in `tests`. Add its name to `Job` in
+`src/ui/progress.ts` and call `showProgress` every frame: the note shows whichever chore Bit is doing.
 
 ## Limits
 
@@ -168,3 +198,8 @@ with the chore note on screen averaged 58.0 to 60.1 wiping and 60.1 to 60.2 idle
 59.9 wiping. Later that day, on battery, seven
 runs averaged 36 to 56 wiping. The version before the hint, measured in turn with it, got 43 to 45 against 45 to 56, so
 the hint is not what slows it down. The final camera has not been measured on mains power yet.
+
+The dishes bring the kitchen to 230,595 triangles in 80 draw calls. They were measured on 2026-12-24 on battery, with other
+programs keeping the processor at 100%, so only the comparison counts: wiping averaged 37.9 frames a second both with
+the dishes and in the version before them, and washing averaged 42.7. The dishes have not been measured on an idle
+computer yet.

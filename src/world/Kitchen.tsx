@@ -14,7 +14,7 @@ import {
   type Texture,
 } from 'three';
 import type { Stage } from '../app/stage';
-import type { Dirt } from '../chores/counters/dirt';
+import type { Dirt } from '../chores/dirt';
 import { createGrimePaint, Grime } from '../chores/counters/Grime';
 import { usePointing } from '../input/pointing';
 import type { Box } from '../robot/motion';

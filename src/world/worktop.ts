@@ -18,9 +18,13 @@ export const STRETCHES: readonly Stretch[] = [
   { x0: 1.66, x1: 2.97, z0: BACK, z1: FRONT },
 ];
 
+/** The dish rack. It is made in code, not in Blender, so its place is only written here. */
+export const RACK: Box = { x: -1.62, z: -1.975, halfX: 0.17, halfZ: 0.13 };
+
 /** What stands on the worktops, plus the basin. Places follow build_worktop_things in kitchen.py. */
 export const THINGS: readonly Box[] = [
   { x: -1, z: -1.98, halfX: 0.37, halfZ: 0.19 },
+  RACK,
   { x: -1.46, z: -1.71, halfX: 0.062, halfZ: 0.08 },
   { x: 0.52, z: -2.06, halfX: 0.14, halfZ: 0.085 },
   { x: -1.885, z: -2.08, halfX: 0.055, halfZ: 0.05 },

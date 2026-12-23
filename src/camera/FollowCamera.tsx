@@ -4,12 +4,15 @@ import type { PerspectiveCamera } from 'three';
 import type { Side } from '../robot/gait';
 import { angleDelta, type Motion } from '../robot/motion';
 
+/** Small jobs in the hands: something held in one place, or carried from there to the rack. */
+export type Close = 'hold' | 'carry';
+
 /** Which way the camera looks. 0 looks along +z. */
 export interface View {
   yaw: number;
   pitch: number;
-  /** Set while Bit works at the counter: where along it the cloth is, and in which hand. */
-  work: { x: number; hand: Side } | null;
+  /** Set while Bit works at the counter: where along it the job is, which hand is on the open side, and if it is small. */
+  work: { x: number; hand: Side; close?: Close } | null;
 }
 
 /** The open side of the room, a little to the right of the middle. */
@@ -27,6 +30,15 @@ const WORK = { pitch: 0.6, side: 0.62, z: -1.68 };
  */
 const WORK_WIDE = { distance: 3, y: 1.16, least: -0.1, most: 0.45 };
 const WORK_NARROW = { distance: 4.5, y: 1.06, least: 0.34, most: 0.44 };
+/** The dishes are small and held up, so the camera comes closer for them. */
+const CLOSE_WIDE = {
+  hold: { distance: 2.35, y: 1.2, least: 0.02, most: 0.25 },
+  carry: { distance: 2.45, y: 1.2, least: 0.05, most: 0.2 },
+};
+const CLOSE_NARROW = {
+  hold: { distance: 3.3, y: 1.14, least: 0.2, most: 0.3 },
+  carry: { distance: 3.9, y: 1.14, least: 0.26, most: 0.32 },
+};
 /** How far to each side the camera can go: up to the wall, and not behind the fridge. */
 const ROOM_RIGHT = 2.85;
 const ROOM_LEFT = -2.3;
@@ -43,7 +55,7 @@ interface Props {
 export function FollowCamera({ motion, view, title }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const aside = useRef(title ? 1 : 0);
-  const now = useRef({ x: 0, y: HEIGHT, z: 0, lean: 0, side: WORK.side, aim: null as number | null, placed: false });
+  const now = useRef({ x: 0, y: HEIGHT, z: 0, lean: 0, side: WORK.side, aim: null as number | null, placed: false, lens: WORK_WIDE, distance: WORK_WIDE.distance });
   const canvas = useThree((s) => s.gl.domElement);
 
   useEffect(() => {
@@ -76,7 +88,8 @@ export function FollowCamera({ motion, view, title }: Props) {
     const leash = portrait ? LEASH_PORTRAIT : LEASH;
     const { work } = view;
     const at = now.current;
-    const lean = portrait ? WORK_NARROW : WORK_WIDE;
+    if (work) at.lens = work.close ? (portrait ? CLOSE_NARROW : CLOSE_WIDE)[work.close] : portrait ? WORK_NARROW : WORK_WIDE;
+    const lean = at.lens;
     if (work) {
       const toBit = work.hand === 'right' ? -1 : 1;
       const past = ((at.aim ?? work.x) - work.x) * toBit;
@@ -90,6 +103,8 @@ export function FollowCamera({ motion, view, title }: Props) {
     at.y += ((work ? lean.y : HEIGHT) - at.y) * ease;
     at.z += ((work ? WORK.z : within(motion.z, leash.z)) - at.z) * ease;
 
+    at.distance += (lean.distance - at.distance) * ease;
+
     const reach = Math.cos(WORK.pitch) * lean.distance;
     const turn = (space: number) => Math.min(Math.asin(Math.min(Math.max(space / reach, 0), 1)), WORK.side);
     if (work && at.aim !== null) {
@@ -98,7 +113,7 @@ export function FollowCamera({ motion, view, title }: Props) {
     }
     const yaw = mix(view.yaw, Math.PI + at.side, at.lean);
     const pitch = mix(view.pitch, WORK.pitch, at.lean);
-    const distance = mix(portrait ? 7.4 : 5.3, lean.distance, at.lean);
+    const distance = mix(portrait ? 7.4 : 5.3, at.distance, at.lean);
     const flat = Math.cos(pitch) * distance;
     camera.position.set(at.x - Math.sin(yaw) * flat, at.y + Math.sin(pitch) * distance, at.z - Math.cos(yaw) * flat);
     camera.lookAt(at.x, at.y, at.z);

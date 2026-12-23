@@ -46,6 +46,13 @@ export function shuffle(m: Pick<Motion, 'x' | 'z'>, target: { x: number; z: numb
   };
 }
 
+/** Side steps to a place at the counter, for jobs that say themselves where to stand. */
+export const sidle = (m: Pick<Motion, 'x' | 'z'>, x: number, turn: number) => ({
+  x: clamp((x - m.x) * 5, -SHUFFLE, SHUFFLE),
+  z: clamp((COUNTER_STAND - m.z) * 5, -SHUFFLE, SHUFFLE),
+  face: FACING + clamp(turn, -MOST_TURN, MOST_TURN),
+});
+
 /**
  * Where the cloth should go for a pointer on the worktop. It moves only when the pointer does, so a
  * camera that leans in cannot drag the cloth along. Any gap this leaves closes during the next strokes.

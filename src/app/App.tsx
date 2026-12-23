@@ -3,6 +3,8 @@ import { Canvas } from '@react-three/fiber';
 import { Suspense, useState } from 'react';
 import { NeutralToneMapping, PCFShadowMap } from 'three';
 import { FollowCamera } from '../camera/FollowCamera';
+import { DishHint } from '../chores/dishes/DishHint';
+import { Dishes } from '../chores/dishes/Dishes';
 import { WipeHint } from '../chores/counters/WipeHint';
 import { SmoothEdges } from '../camera/SmoothEdges';
 import { Bit } from '../robot/Bit';
@@ -45,6 +47,7 @@ export function App({ stage }: { stage: Stage }) {
         <Suspense fallback={null}>
           <Kitchen stage={stage} />
           <Bit stage={stage} />
+          <Dishes stage={stage} />
           <FollowCamera motion={stage.motion} view={stage.view} title={!awake} />
           <SmoothEdges />
         </Suspense>
@@ -78,6 +81,7 @@ export function App({ stage }: { stage: Stage }) {
       </main>
 
       <WipeHint stage={stage} />
+      <DishHint stage={stage} />
       <ChoreNote stage={stage} />
 
       <nav className="moods" aria-label="Bit's mood" inert={!awake}>

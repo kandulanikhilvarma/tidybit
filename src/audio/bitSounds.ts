@@ -1,3 +1,4 @@
+import type { Event as DishEvent } from '../chores/dishes/washing';
 import type { Mood } from '../robot/face';
 
 // Five-note scale from C, so Bit is always in key with the music.
@@ -30,6 +31,12 @@ export interface BitSounds {
   hum(speed: number): void;
   /** Cloth on wood follows hand speed, and gets squeakier as the worktop gets cleaner. */
   wipe(speed: number, clean: number): void;
+  /** A wet sponge on a plate. The cleaner the plate, the higher and squeakier. */
+  scrub(speed: number, clean: number): void;
+  /** Running water, 0 or 1. */
+  water(flow: number): void;
+  /** The small sounds of picking up, rinsing and racking a dish. */
+  dish(event: DishEvent): void;
   /** One bell for each star after `from` up to `to`, each higher than the last. */
   stars(from: number, to: number, delay: number): void;
   toggleMute(): boolean;
@@ -65,6 +72,17 @@ export function createBitSounds(): BitSounds {
   const squeakGain = new GainNode(ctx, { gain: 0 });
   squeak.connect(squeakGain).connect(send);
   squeak.start();
+
+  const sponge = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 420, Q: 1.6 });
+  const spongeGain = new GainNode(ctx, { gain: 0 });
+  cloth.connect(sponge).connect(spongeGain).connect(master);
+  const plateSqueak = new OscillatorNode(ctx, { type: 'sine', frequency: 1900 });
+  const plateSqueakGain = new GainNode(ctx, { gain: 0 });
+  plateSqueak.connect(plateSqueakGain).connect(send);
+  plateSqueak.start();
+  const stream = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 1500 });
+  const streamGain = new GainNode(ctx, { gain: 0 });
+  cloth.connect(stream).connect(streamGain).connect(master);
 
   // Browsers keep sound off until the player does something.
   const listeners = new AbortController();
@@ -151,6 +169,41 @@ export function createBitSounds(): BitSounds {
       clothTone.frequency.setTargetAtTime(700 + rub * 900 + clean * 500, now, 0.04);
       squeakGain.gain.setTargetAtTime(rub * rub * clean * clean * 0.1, now, 0.03);
       squeak.frequency.setTargetAtTime(1050 + rub * 700 + Math.sin(now * 31) * 60, now, 0.03);
+    },
+    scrub(speed, clean) {
+      const rub = Math.min(speed / 0.9, 1);
+      const now = ctx.currentTime;
+      spongeGain.gain.setTargetAtTime(rub * 0.42, now, 0.03);
+      sponge.frequency.setTargetAtTime(380 + rub * 420 + clean * 300, now, 0.04);
+      plateSqueakGain.gain.setTargetAtTime(rub * rub * clean ** 3 * 0.09, now, 0.03);
+      plateSqueak.frequency.setTargetAtTime(1700 + rub * 900 + Math.sin(now * 37) * 110, now, 0.02);
+    },
+    water(flow) {
+      streamGain.gain.setTargetAtTime(flow * 0.13, ctx.currentTime, 0.06);
+    },
+    dish(event) {
+      if (!awake()) return;
+      const now = ctx.currentTime;
+      const china = (pitch: number, peak: number, at = now) => {
+        tone('sine', pitch, pitch * 0.995, 0.42, peak, at);
+        tone('sine', pitch * 2.42, pitch * 2.41, 0.2, peak * 0.4, at);
+      };
+      if (event === 'lift') {
+        noise('lowpass', 900, 0.22, 0.2);
+        china(1250, 0.04);
+      }
+      if (event === 'scrubbed') tone('sine', note(4), note(7), 0.2, 0.12);
+      if (event === 'water') noise('bandpass', 1900, 0.05, 0.12);
+      if (event === 'rinsed') [5, 7, 9].forEach((degree, i) => tone('sine', note(degree), note(degree), 0.5, 0.07, now + i * 0.06));
+      if (event === 'racked') {
+        noise('bandpass', 2400, 0.03, 0.2);
+        china(1480 + Math.random() * 120, 0.1, now + 0.01);
+      }
+      if (event === 'chip') {
+        noise('highpass', 3200, 0.07, 0.35);
+        china(2300, 0.2);
+        china(1910, 0.12, now + 0.05);
+      }
     },
     stars(from, to, delay) {
       if (!awake()) return;

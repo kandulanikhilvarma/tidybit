@@ -2,6 +2,7 @@ import { addAfterEffect } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { Vector3 } from 'three';
 import { usePanel, type Stage } from '../../app/stage';
+import { SINK_SPOT } from '../dishes/DishHint';
 import { WORKTOP_HEIGHT } from '../../world/worktop';
 
 /** Once the player has wiped, the hint waits until Bit is this close to the worktops. */
@@ -13,6 +14,9 @@ const SETTLED = 1.2;
 /** Bit's body in metres. On a phone there is no room to keep clear of the arms too. */
 const BIT_HALF_WIDTH = 0.32;
 const MARGIN = 8;
+
+/** Half the width of the tag at the sink, with room to spare. */
+const SINK_TAG = 64;
 
 /** A paper tag on the worst of the mess that says how to clean it. It keeps clear of Bit's body. */
 export function WipeHint({ stage }: { stage: Stage }) {
@@ -38,15 +42,18 @@ export function WipeHint({ stage }: { stage: Stage }) {
       right.setFromMatrixColumn(camera.matrixWorld, 0);
       point.set(motion.x, WORKTOP_HEIGHT, motion.z).addScaledVector(right, BIT_HALF_WIDTH);
       const bitHalf = across() - bit;
+      point.copy(SINK_SPOT);
+      const sink = stage.washing.next ? across() : -Infinity;
       const fits = () => {
         point.copy(spot);
         const x = across();
-        return x > half + MARGIN && x < width - half - MARGIN && Math.abs(x - bit) > half + bitHalf;
+        return x > half + MARGIN && x < width - half - MARGIN && Math.abs(x - bit) > half + bitHalf
+          && Math.abs(x - sink) > half + SINK_TAG;
       };
 
       const { awake } = usePanel.getState();
       if (!awake) lookAt = now + SETTLED * 1000;
-      const useful = awake && !counters.over && !view.work && !errand?.wipe
+      const useful = awake && !counters.over && !view.work && !errand?.wipe && !errand?.wash
         && (counters.work.wipes === 0 || motion.z < NEAR);
       if (shown) {
         shown = useful && fits();

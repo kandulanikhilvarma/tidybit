@@ -38,6 +38,14 @@ Sage cupboards, oak worktops, a cream fridge, and one loud thing: the cobalt sto
 ties it to Bit's gloves and boots. Shapes are chunky with soft edges, and things look used: a towel on the
 door, notes on the fridge, a pet's bowls by the wall. The front of the room is open, like a stage set.
 
+## Dishes
+
+![Bit scrubbing a plate](../art/concepts/dishes.png)
+
+Cream plates with one painted band each: cobalt for plates, butter for saucers, sage for the bowl. They are a
+little larger than real ones, because the player looks at them across a whole robot. Foam is chunky, like the
+clouds outside. The sponge rests beside the dish between strokes, so what is left to scrub stays in view.
+
 ## Wordmark
 
 `tidybit`, lowercase, drawn as our own strokes in `src/ui/Wordmark.tsx`. The two dots over the i's are

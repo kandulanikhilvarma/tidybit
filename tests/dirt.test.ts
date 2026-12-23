@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CELL, createDirt, type DirtMap } from '../src/chores/counters/dirt';
+import { createBreakfast } from '../src/chores/counters/breakfast';
+import { CELL, createDirt, type DirtMap } from '../src/chores/dirt';
 import { isCovered, keepOnWorktop, STRETCHES, stretchAt, THINGS } from '../src/world/worktop';
 
 const RADIUS = 0.08;
@@ -83,8 +84,8 @@ describe('wiping', () => {
 
 describe('the breakfast mess', () => {
   it('is the same every time and never lies under the things on the worktop', () => {
-    const one = createDirt();
-    expect(createDirt().left).toEqual(one.left);
+    const one = createBreakfast();
+    expect(createBreakfast().left).toEqual(one.left);
     let dirty = 0;
     one.left.forEach((v, i) => {
       if (!v) return;
@@ -97,7 +98,7 @@ describe('the breakfast mess', () => {
   });
 
   it('can be wiped away with the cloth kept clear of everything', () => {
-    const dirt = createDirt();
+    const dirt = createBreakfast();
     for (const stretch of STRETCHES) {
       for (let round = 0; round < 3; round++) {
         for (let z = stretch.z0; z <= stretch.z1 + 0.001; z += 0.04) {

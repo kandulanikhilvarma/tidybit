@@ -294,3 +294,97 @@ test('keeps inside the drawing budget', async ({ page }) => {
   expect(calls).toBeLessThanOrEqual(150);
   expect(triangles).toBeLessThanOrEqual(250_000);
 });
+
+test.describe('dishes', () => {
+  /** Where a point in the room shows on the page. */
+  const spotAt = (page: Page, x: number, y: number, z: number) =>
+    page.evaluate(([x, y, z]) => {
+      const { pointer, camera } = window.stage;
+      const at = pointer.target.clone().set(x!, y!, z!).project(camera!);
+      return [((at.x + 1) / 2) * innerWidth, ((1 - at.y) / 2) * innerHeight] as const;
+    }, [x, y, z]);
+  /** Where a point on the dish in Bit's hand shows on the page. */
+  const onDish = async (page: Page, x: number, z: number) => {
+    const pose = await page.evaluate(() => ({ ...window.stage.washing.dish!.pose }));
+    return spotAt(page, pose.x + x, pose.y - Math.sin(pose.tilt) * z, pose.z + Math.cos(pose.tilt) * z);
+  };
+  const reach = (page: Page, phase: string) =>
+    page.waitForFunction((phase) => window.stage.washing.phase === phase, phase);
+  const start = async (page: Page) => {
+    await page.mouse.click(...await spotAt(page, -1.2, 0.95, -1.95));
+    await reach(page, 'scrub');
+    await page.waitForTimeout(900);
+  };
+  /** Rings from the rim inwards and out again. The camera stands still by now, so one look is enough to plan them. */
+  const scrub = async (page: Page) => {
+    const path = await page.evaluate(() => {
+      const { pointer, camera, washing } = window.stage;
+      const { x, y, z, tilt } = washing.dish!.pose;
+      return Array.from({ length: 200 }, (_, i) => {
+        const a = i * 0.45;
+        const away = 0.066 + 0.052 * Math.cos(a * 0.17);
+        const down = Math.sin(a) * away;
+        const at = pointer.target.clone()
+          .set(x + Math.cos(a) * away, y - Math.sin(tilt) * down, z + Math.cos(tilt) * down).project(camera!);
+        return [((at.x + 1) / 2) * innerWidth, ((1 - at.y) / 2) * innerHeight] as const;
+      });
+    });
+    await page.mouse.move(...path[0]!);
+    await page.mouse.down();
+    for (const [i, [x, y]] of path.entries()) {
+      await page.mouse.move(x, y);
+      if (i % 10 === 9 && await page.evaluate(() => window.stage.washing.phase !== 'scrub')) break;
+    }
+    await page.mouse.up();
+  };
+
+  test('washes a dish by hand from the sink to the rack', async ({ page }) => {
+    test.slow();
+    const tag = page.locator('.tag');
+    await expect(tag).toHaveText('Wash up');
+    await start(page);
+    await expect(tag).toHaveText('Scrub in circles');
+    await scrub(page);
+    await expect(tag).toHaveText('Press the tap');
+    await expect(tag).toHaveAttribute('data-shown', 'true');
+    await page.mouse.click(...await spotAt(page, -1, 1.12, -2.1));
+    await reach(page, 'rack');
+    await expect(tag).toHaveText('Drag it to the rack');
+    await page.waitForTimeout(500);
+    const [x, y] = await onDish(page, 0, 0);
+    const [toX, toY] = await spotAt(page, -1.75, 1.05, -1.85);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(toX, toY, { steps: 25 });
+    await page.mouse.up();
+    await expect(page.getByRole('complementary', { name: 'Chore' }).getByText('1 of 5 washed')).toBeVisible();
+    expect(await page.evaluate(() => window.stage.dishes.work)).toEqual({ racked: 1, spotty: 0, chipped: 0, circled: 1 });
+  });
+
+  test('keeps both hands on the job', async ({ page }) => {
+    await start(page);
+    await page.mouse.move(...await onDish(page, 0.05, 0));
+    await page.mouse.down();
+    await page.waitForTimeout(500);
+    const gaps = await page.evaluate(() => (['left', 'right'] as const).map((side) => {
+      const { grips, scene, pointer } = window.stage;
+      const wrist = scene!.getObjectByName(side === 'left' ? 'handL' : 'handR');
+      return wrist!.getWorldPosition(pointer.target.clone()).distanceTo(grips[side].at);
+    }));
+    await page.mouse.up();
+    for (const gap of gaps) expect(gap).toBeLessThan(0.13);
+  });
+
+  test('puts the dish back when Bit is sent away, and keeps it as clean as it was', async ({ page }) => {
+    await start(page);
+    await page.mouse.move(...await onDish(page, 0.05, 0));
+    await page.mouse.down();
+    for (let a = 0; a < 8; a += 0.45) await page.mouse.move(...await onDish(page, Math.cos(a) * 0.05, Math.sin(a) * 0.05));
+    await page.mouse.up();
+    const before = await page.evaluate(() => window.stage.washing.dishes[0]!.dirt.cleanFraction());
+    expect(before).toBeGreaterThan(0.1);
+    await page.keyboard.press('KeyS', { delay: 500 });
+    expect(await page.evaluate(() => [window.stage.washing.phase, window.stage.washing.dishes[0]!.place])).toEqual(['idle', 'sink']);
+    expect(await page.evaluate(() => window.stage.washing.dishes[0]!.dirt.cleanFraction())).toBe(before);
+  });
+});

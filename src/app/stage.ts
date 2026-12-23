@@ -1,15 +1,19 @@
 import { Vector3, type Camera, type Scene, type WebGLRenderer } from 'three';
 import { create } from 'zustand';
 import { createBitSounds, type BitSounds } from '../audio/bitSounds';
-import { HOME_YAW, type View } from '../camera/FollowCamera';
+import { HOME_YAW, type Close, type View } from '../camera/FollowCamera';
+import { createBreakfast } from '../chores/counters/breakfast';
 import { COUNTERS, type CounterWork } from '../chores/counters/rules';
+import { DISHES, type DishWork } from '../chores/dishes/rules';
+import { createWashing, type Washing } from '../chores/dishes/washing';
 import { createRun, type Run } from '../game/chore';
 import { createKeyboard, type Keyboard } from '../input/keyboard';
 import { MOODS, type Mood } from '../robot/face';
+import type { Side } from '../robot/gait';
 import { BODY_RADIUS, createMotion, type Box, type Motion } from '../robot/motion';
 import { findRoute, type Spot } from '../robot/route';
 import { COUNTER_STAND, handFor, standFor } from '../robot/wiping';
-import { createDirt, type Dirt } from '../chores/counters/dirt';
+import type { Dirt } from '../chores/dirt';
 import type { Stretch } from '../world/worktop';
 
 interface Panel {
@@ -30,21 +34,29 @@ export const usePanel = create<Panel>(() => ({
   stars: true,
 }));
 
-/** How the job at the counter is going. Kept apart from the panel because it changes many times during a wipe. */
-export const useProgress = create<{ open: boolean; percent: number; wipes: number; stars: number }>(() => ({
-  open: false,
-  percent: 0,
-  wipes: 0,
-  stars: 0,
-}));
-
 export interface Errand {
   route: Spot[];
   /** The thing to touch once there. */
   touch: Vector3 | null;
   /** Set when the job is to wipe, to the piece of worktop the cloth stays on. */
   wipe: Stretch | null;
+  /** The job is to wash up, and it lasts until Bit is sent away. */
+  wash?: boolean;
 }
+
+/** Something for a hand to do. A chore fills it in and Bit's arm follows. */
+export interface Grip {
+  on: boolean;
+  /** The hand has got hold of it and must not slip, however fast it moves. */
+  tight: boolean;
+  /** Where the middle of the palm goes. */
+  at: Vector3;
+  /** The way the back of the hand faces. */
+  back: Vector3;
+  fingers: Vector3;
+}
+
+const grip = (): Grip => ({ on: false, tight: false, at: new Vector3(), back: new Vector3(0, 1, 0), fingers: new Vector3(0, 0, -1) });
 
 export interface Stage {
   readonly motion: Motion;
@@ -58,6 +70,11 @@ export interface Stage {
   errand: Errand | null;
   readonly dirt: Dirt;
   readonly counters: Run<CounterWork>;
+  readonly dishes: Run<DishWork>;
+  readonly washing: Washing;
+  readonly grips: Readonly<Record<Side, Grip>>;
+  /** Where along the counter a job wants Bit to stand, and what it is working on. */
+  readonly bench: { stand: number; x: number; close: Close };
   /** Where the cloth is. Bit's hand moves it. */
   readonly cloth: { x: number; y: number; z: number; held: boolean; down: boolean };
   /** Something just happened that Bit should show on its face. Bit clears it. */
@@ -70,6 +87,7 @@ export interface Stage {
   wake(): void;
   send(to: Vector3, touch: boolean): void;
   wipe(at: Vector3, stretch: Stretch): void;
+  wash(): void;
   newMess(): void;
   setMood(mood: Mood): void;
   toggleDrawer(): void;
@@ -77,11 +95,14 @@ export interface Stage {
   toggleStars(): void;
 }
 
+/** Right of the sink, so the player can look past Bit at the dish. */
+export const WASH_STAND = -0.58;
 /** Close enough to touch something without taking a step. */
 const ARM_REACH = 0.95;
 
 export function createStage(boxes: readonly Box[]): Stage {
   const sounds = createBitSounds();
+  const dishes = createRun(DISHES);
 
   const stage: Stage = {
     motion: createMotion(),
@@ -91,8 +112,12 @@ export function createStage(boxes: readonly Box[]): Stage {
     sounds,
     pointer: { target: new Vector3(0, 1.4, 6), held: false },
     errand: null,
-    dirt: createDirt(),
+    dirt: createBreakfast(),
     counters: createRun(COUNTERS),
+    dishes,
+    washing: createWashing(() => dishes.work),
+    grips: { left: grip(), right: grip() },
+    bench: { stand: WASH_STAND, x: -1, close: 'hold' },
     cloth: { x: 0, y: 0, z: 0, held: false, down: false },
     react: null,
     get mood() {
@@ -128,9 +153,18 @@ export function createStage(boxes: readonly Box[]): Stage {
         wipe: stretch,
       };
     },
+    wash() {
+      if (stage.errand?.wash || !stage.washing.next) return;
+      const { motion } = stage;
+      const near = Math.abs(motion.z - COUNTER_STAND) < 0.3 && Math.abs(motion.x - WASH_STAND) < 0.9;
+      const route = near ? [] : findRoute(motion, { x: WASH_STAND, z: COUNTER_STAND }, BODY_RADIUS, boxes);
+      stage.errand = { route, touch: null, wipe: null, wash: true };
+    },
     newMess() {
       stage.dirt.reset();
       stage.counters.restart();
+      stage.washing.reset();
+      stage.dishes.restart();
     },
     setMood(mood) {
       usePanel.setState({ mood });

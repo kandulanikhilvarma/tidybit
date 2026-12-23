@@ -157,11 +157,11 @@ kbd {
 .note ul { padding: 8px 14px 10px; border-top: var(--line); list-style: none; }
 .note li { display: grid; grid-template-columns: 24px 76px 1fr; gap: 8px; align-items: center; padding: 3px 0; }
 .note li > span { display: flex; justify-content: space-between; }
-.note i { font-style: normal; }
+.note i { font-style: normal; white-space: nowrap; }
 .note svg { width: 24px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
 .note [data-earned='true'] svg { fill: var(--cobalt); animation: earned 0.5s cubic-bezier(0.34, 1.7, 0.64, 1); }
 
-.hint {
+.hint, .tag {
   position: fixed;
   width: max-content;
   padding: 6px 12px;
@@ -174,8 +174,8 @@ kbd {
   transform: translate(-50%, calc(-100% - 8px));
   transition: opacity 0.2s, transform 0.2s;
 }
-.hint[data-shown='true'] { opacity: 1; transform: translate(-50%, calc(-100% - 14px)); }
-.hint::after {
+.hint[data-shown='true'], .tag[data-shown='true'] { opacity: 1; transform: translate(-50%, calc(-100% - 14px)); }
+.hint::after, .tag::after {
   position: absolute;
   bottom: -6px;
   left: calc(50% - 5px);
@@ -191,6 +191,11 @@ kbd {
 
 @keyframes earned {
   from { transform: scale(0.3) rotate(-50deg); }
+}
+
+/* The dish rack stands where the note would be. */
+@media (min-width: 901px) {
+  .note[data-job='dishes'] { right: var(--gap); left: auto; width: 380px; }
 }
 
 @media (max-width: 900px) {
@@ -213,11 +218,11 @@ kbd {
   .note li > span { display: block; grid-column: 1 / 3; line-height: 1.25; }
   .note i { display: block; }
   .note svg { width: 20px; }
-  .hint { width: min-content; min-width: 104px; padding: 4px 10px; font-size: 14px; line-height: 1.25; text-align: center; }
+  .hint, .tag { width: min-content; min-width: 104px; padding: 4px 10px; font-size: 14px; line-height: 1.25; text-align: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .eye { animation: none; }
-  .title, .moods, .note, .hint { transition: none; }
+  .title, .moods, .note, .hint, .tag { transition: none; }
   .note [data-earned='true'] svg { animation: none; }
 }

@@ -13,7 +13,7 @@ import { createFaceMaterial, createPaint } from './paint';
 import { idleAct, moodStance, walkStance, type Point, type Stance } from './pose';
 import { follow } from './route';
 import { spring, stepSpring, type Spring } from './spring';
-import { createDrag, handFor, shuffle } from './wiping';
+import { createDrag, handFor, shuffle, sidle } from './wiping';
 
 const MODEL = '/assets/bit.glb';
 const SHADE = '/assets/bit-ao.webp';
@@ -33,6 +33,8 @@ const TOUCH_TIME = 0.8;
 /** With the palm flat on the cloth the wrist is this high, and the middle of the cloth this far ahead of it. */
 const WRIST_HEIGHT = WORKTOP_HEIGHT + 0.058;
 const CLOTH_AHEAD = 0.075;
+/** From the wrist to the skin of the palm when a hand holds something. */
+const PALM_DEEP = 0.045;
 /** How close the middle of the cloth comes to things on the worktop. Its edge tucks in against them. */
 const CLOTH_KEEP = 0.065;
 const WORKTOP = new Plane(new Vector3(0, 1, 0), -WORKTOP_HEIGHT);
@@ -132,6 +134,8 @@ function createState() {
     hands: { left: hand(0.42), right: hand(-0.42) },
     /** 1 with the palm flat on the worktop. */
     flat: { left: spring(), right: spring() },
+    /** 1 with a tight grip on something. */
+    hold: { left: 0, right: 0 },
     drag: createDrag(),
     wipeHand: null as Side | null,
     /** Seconds since the cloth was last in use. */
@@ -193,6 +197,7 @@ export function Bit({ stage }: { stage: Stage }) {
     const { errand } = stage;
     const way = errand && follow(errand.route, m);
     const wiping = errand && !way ? errand.wipe : null;
+    const washing = Boolean(errand?.wash && !way);
     if (wiping) {
       const spot = errand!.touch!;
       if (pointer.held) {
@@ -206,13 +211,21 @@ export function Bit({ stage }: { stage: Stage }) {
       s.wipeHand = handFor(spot.x, s.wipeHand);
       view.work = { x: spot.x, hand: s.wipeHand };
       s.rested = 0;
+    } else if (washing) {
+      s.drag.release();
+      s.wipeHand = null;
+      view.work = { x: stage.bench.x, hand: 'left', close: stage.bench.close };
+      s.rested = 0;
     } else {
       s.drag.release();
       s.wipeHand = null;
       s.rested += dt;
-      if (driven || (errand && !errand.wipe) || s.rested > LINGER) view.work = null;
+      if (driven || (errand && !errand.wipe && !errand.wash) || s.rested > LINGER) view.work = null;
     }
-    const input = wiping ? { ...shuffle(m, errand!.touch!, s.wipeHand!), jog: false, hop: keys.hop } : {
+    const steps = wiping
+      ? shuffle(m, errand!.touch!, s.wipeHand!)
+      : washing ? sidle(m, stage.bench.stand, (m.x - stage.bench.x) * 0.45) : null;
+    const input = steps ? { ...steps, jog: false, hop: keys.hop } : {
       x: way ? way.x : aheadX * keys.forward - aheadZ * keys.right,
       z: way ? way.z : aheadZ * keys.forward + aheadX * keys.right,
       jog: keys.jog,
@@ -228,7 +241,7 @@ export function Bit({ stage }: { stage: Stage }) {
     if (s.stuck > 0.7) errand!.route.length = 0;
     if (errand && !way) {
       s.touching += dt;
-      if (!errand.touch || (s.touching > TOUCH_TIME && !pointer.held)) stage.errand = null;
+      if ((!errand.touch && !washing) || (errand.touch && s.touching > TOUCH_TIME && !pointer.held)) stage.errand = null;
     } else {
       s.touching = 0;
     }
@@ -286,7 +299,7 @@ export function Bit({ stage }: { stage: Stage }) {
     s.idle = busy || speed > 0.05 ? 0 : s.idle + dt;
     if (s.flash && (s.flash.left -= dt) <= 0) s.flash = null;
     const act = stage.mood === 'curious' && !s.flash ? idleAct(s.idle) : null;
-    const mood = s.flash?.mood ?? act?.mood ?? (wiping && stage.mood === 'curious' ? 'focused' : stage.mood);
+    const mood = s.flash?.mood ?? act?.mood ?? ((wiping || washing) && stage.mood === 'curious' ? 'focused' : stage.mood);
 
     const cos = Math.cos(m.yaw);
     const sin = Math.sin(m.yaw);
@@ -310,7 +323,7 @@ export function Bit({ stage }: { stage: Stage }) {
     stepSpring(s.sway, shift, 9, 0.9, dt);
     stepSpring(s.bob, stride * 0.022 * Math.min(speed, 2.2), 22, 0.75, dt);
     stepSpring(s.sink, stance.sink + low * 0.42, 11, 0.85, dt);
-    const stretching = wiping ? clamp(Math.hypot(point.x - m.x, point.z - m.z) - 0.45, 0, 0.5) * 0.5 : 0;
+    const stretching = washing ? 0.13 : wiping ? clamp(Math.hypot(point.x - m.x, point.z - m.z) - 0.45, 0, 0.5) * 0.5 : 0;
     stepSpring(s.lean, stance.pitch + low * 0.75 + stretching, 10, 0.75, dt);
     stepSpring(s.roll, stance.roll + clamp(-m.yawRate * speed * 0.012, -0.16, 0.16) - s.sway.x * 0.9, 10, 0.8, dt);
     // The shoulders go along with the scrubbing hand.
@@ -359,6 +372,7 @@ export function Bit({ stage }: { stage: Stage }) {
       const root = arm.shoulder.getWorldPosition(scratch.root);
       const { ahead } = scratch;
       const flatten = busyArm && wiping !== null;
+      const grip = washing && stage.grips[side].on ? stage.grips[side] : null;
       if (flatten) {
         ahead.set(workX - root.x, 0, workZ - root.z);
         const longest = (sizes.upperArm + sizes.foreArm) * ARM_STRETCH * 0.98;
@@ -366,6 +380,10 @@ export function Bit({ stage }: { stage: Stage }) {
         const away = clamp(ahead.length() - CLOTH_AHEAD, 0.1, far);
         ahead.normalize();
         const wrist = scratch.target.set(root.x + ahead.x * away, WRIST_HEIGHT, root.z + ahead.z * away);
+        body.worldToLocal(wrist);
+        goal = [wrist.x, wrist.y, wrist.z];
+      } else if (grip) {
+        const wrist = scratch.target.copy(grip.at).addScaledVector(grip.fingers, -CLOTH_AHEAD).addScaledVector(grip.back, PALM_DEEP);
         body.worldToLocal(wrist);
         goal = [wrist.x, wrist.y, wrist.z];
       } else if (busyArm) {
@@ -379,8 +397,14 @@ export function Bit({ stage }: { stage: Stage }) {
         ];
       }
       const springs = s.hands[side];
-      const quick = flatten ? 24 : busyArm ? 13 : 12;
-      const firm = busyArm ? 0.95 : 0.72;
+      const quick = flatten ? 24 : grip ? 16 : busyArm ? 13 : 12;
+      const firm = busyArm || grip ? 0.95 : 0.72;
+      s.hold[side] = grip?.tight ? Math.min(1, s.hold[side] + dt * 6) : 0;
+      springs.forEach((axis, i) => {
+        const slack = 1 - s.hold[side] ** 2;
+        axis.x = goal[i]! + (axis.x - goal[i]!) * slack;
+        axis.v *= slack;
+      });
       const target = scratch.target.set(
         stepSpring(springs[0], goal[0], quick, firm, dt),
         stepSpring(springs[1], goal[1], quick, firm, dt),
@@ -398,12 +422,13 @@ export function Bit({ stage }: { stage: Stage }) {
       arm.foreTube.scale.y = aim(arm.foreTube, limb.joint, limb.end, body.quaternion);
       arm.hand.position.set(limb.end.x, limb.end.y, limb.end.z);
       arm.hand.quaternion.copy(arm.foreArm.quaternion);
-      const flat = stepSpring(s.flat[side], flatten ? 1 : 0, 16, 1, dt);
+      const flat = stepSpring(s.flat[side], flatten || grip ? 1 : 0, 16, 1, dt);
       if (flat > 0.01) {
-        // Fingers away from Bit, palm down.
-        if (!flatten) ahead.set(Math.sin(m.yaw), 0, Math.cos(m.yaw));
+        // Without a grip: fingers away from Bit, palm down.
+        if (grip) ahead.copy(grip.fingers);
+        else if (!flatten) ahead.set(Math.sin(m.yaw), 0, Math.cos(m.yaw));
         const { level } = scratch;
-        const palmUp = scratch.dir.copy(UP).multiplyScalar(sign);
+        const palmUp = scratch.dir.copy(grip?.back ?? UP).multiplyScalar(sign);
         const wristward = scratch.down.copy(ahead).negate();
         level.makeBasis(palmUp, wristward, scratch.side.crossVectors(palmUp, wristward));
         arm.hand.quaternion.slerp(scratch.palm.setFromRotationMatrix(level), Math.min(flat, 1));
@@ -417,7 +442,7 @@ export function Bit({ stage }: { stage: Stage }) {
         cloth.down = pressed;
       }
 
-      const curl = -sign * (busyArm ? 0.15 : s.curl.x);
+      const curl = -sign * (grip ? 0.32 : busyArm ? 0.15 : s.curl.x);
       for (const { part, rest } of arm.fingers) {
         part.quaternion.copy(scratch.curl.setFromAxisAngle(scratch.axis, curl)).multiply(rest);
       }

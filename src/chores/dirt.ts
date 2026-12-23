@@ -1,10 +1,8 @@
-import { paintBreakfast } from './breakfast';
-
 /** Side of one square of grime. The camera shows about 3 mm to the pixel. */
 export const CELL = 0.005;
 /** Thinner than this and grime no longer shows. */
 export const VISIBLE = 0.2;
-/** Grime rubbed off per metre the cloth travels over it. Thin film goes in one pass, jam takes two. */
+/** Grime rubbed off per metre a cloth travels over it. Thin film goes in one pass, jam takes two. */
 const RUB = 7.5;
 /** Columns to a heap: 20 cm of worktop. */
 const HEAP = 40;
@@ -24,7 +22,7 @@ export interface Dirt extends DirtMap {
   /** Goes up whenever `left` changes. */
   readonly version: number;
   /** Rubs along a straight line and says how many squares came clean. */
-  wipe(x0: number, z0: number, x1: number, z1: number, radius: number): number;
+  wipe(x0: number, z0: number, x1: number, z1: number, radius: number, rub?: number): number;
   /** The middle of the grime in each 20 cm of worktop, worst looking first. */
   heaps(): { x: number; z: number }[];
   /** 0 when nothing has been wiped, 1 when no grime shows. */
@@ -35,8 +33,8 @@ export interface Dirt extends DirtMap {
 }
 
 export function createDirt(
-  map: DirtMap = { x0: -2.2, z0: -2.14, columns: 1036, rows: 98 },
-  paint: (map: DirtMap, amount: Float32Array, stains: Uint8Array) => void = paintBreakfast,
+  map: DirtMap,
+  paint: (map: DirtMap, amount: Float32Array, stains: Uint8Array) => void,
 ): Dirt {
   const { x0: left0, z0: back0, columns, rows } = map;
   const mess = new Float32Array(columns * rows);
@@ -65,7 +63,7 @@ export function createDirt(
     get version() {
       return version;
     },
-    wipe(x0, z0, x1, z1, radius) {
+    wipe(x0, z0, x1, z1, radius, rub = RUB) {
       const length = Math.hypot(x1 - x0, z1 - z0);
       if (length === 0) return 0;
       const dirX = (x1 - x0) / length;
@@ -94,7 +92,7 @@ export function createDirt(
           const chord = Math.sqrt(half);
           const rubbed = Math.min(length, along + chord) - Math.max(0, along - chord);
           if (rubbed <= 0) continue;
-          const after = Math.max(0, before - rubbed * RUB);
+          const after = Math.max(0, before - rubbed * rub);
           amount[i] = after;
           left[i] = Math.round(after * 255);
           touched = true;

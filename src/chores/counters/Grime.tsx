@@ -12,15 +12,14 @@ import {
   type Material,
   type Mesh,
 } from 'three';
-import { usePanel, useProgress, type Stage } from '../../app/stage';
+import { usePanel, type Stage } from '../../app/stage';
+import { READ_TIME, showProgress, useProgress } from '../../ui/progress';
 import { countWipe, MOSTLY } from './rules';
-import { CELL, VISIBLE, type Dirt } from './dirt';
+import { CELL, VISIBLE, type Dirt } from '../dirt';
 import { WORKTOP_HEIGHT } from '../../world/worktop';
 
 /** The cloth is round, so what it covers is what it cleans. */
 export const CLOTH_RADIUS = 0.08;
-/** The note stays up this long after the last scrap goes, so there is time to read it. */
-const READ_TIME = 7;
 /** Further than this in one frame means the cloth changed hands, not that it slid. */
 const LONGEST_SLIDE = 0.4;
 
@@ -148,17 +147,11 @@ export function Grime({ stage, paint }: { stage: Stage; paint: GrimePaint }) {
       paint.left.needsUpdate = true;
     }
     s.finished += dt;
-    const news = {
-      open: stage.view.work !== null || (counters.over && s.finished < READ_TIME),
-      // Never says 100 while something is still there.
-      percent: Math.floor(dirt.cleanFraction() * 100),
-      wipes: counters.work.wipes,
-      stars: counters.stars,
-    };
-    const old = useProgress.getState();
-    if (old.open !== news.open || old.percent !== news.percent || old.wipes !== news.wipes || old.stars !== news.stars) {
-      useProgress.setState(news);
-    }
+    const { work } = stage.view;
+    const reading = counters.over && s.finished < READ_TIME && useProgress.getState().job === 'counters';
+    // Never says 100 while something is still there.
+    const says = counters.over ? 'All clean' : `${Math.floor(dirt.cleanFraction() * 100)}% clean`;
+    showProgress('counters', counters, work ? !work.close : reading, says);
 
     uniforms.gleamAt.value = s.finished < 2 ? -4 + s.finished * 4.5 : -99;
     const wanted = clean > MOSTLY && clean < 1 ? 1 : 0;
