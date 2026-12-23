@@ -1,11 +1,13 @@
+import { PerformanceMonitor } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { NeutralToneMapping, PCFShadowMap } from 'three';
 import { FollowCamera } from '../camera/FollowCamera';
+import { SmoothEdges } from '../camera/SmoothEdges';
 import { Bit } from '../robot/Bit';
 import { MOODS, type Mood } from '../robot/face';
 import { Wordmark } from '../ui/Wordmark';
-import { Workbench } from '../world/Workbench';
+import { Kitchen } from '../world/Kitchen';
 import { usePanel, type Stage } from './stage';
 
 const MOOD_NAMES: Record<Mood, string> = {
@@ -21,12 +23,14 @@ const MOOD_NAMES: Record<Mood, string> = {
 
 export function App({ stage }: { stage: Stage }) {
   const { awake, mood, drawerOpen, muted } = usePanel();
+  const [sharpness, setSharpness] = useState(() => Math.min(window.devicePixelRatio, 1.5));
 
   return (
     <div className="page" data-awake={awake}>
       <Canvas
         shadows={{ type: PCFShadowMap }}
-        dpr={[1, 1.5]}
+        dpr={sharpness}
+        gl={{ antialias: false }}
         camera={{ fov: 35, near: 0.1, far: 40 }}
         onCreated={({ gl, scene, camera }) => {
           gl.toneMapping = NeutralToneMapping;
@@ -34,17 +38,21 @@ export function App({ stage }: { stage: Stage }) {
           Object.assign(stage, { renderer: gl, scene, camera });
         }}
       >
+        {/* A slow computer gets a slightly softer picture instead of a jerky one. */}
+        <PerformanceMonitor bounds={() => [50, 60]} onDecline={() => setSharpness((now) => Math.max(0.75, now - 0.125))} />
         <Suspense fallback={null}>
-          <Workbench stage={stage} />
+          <Kitchen stage={stage} />
           <Bit stage={stage} />
           <FollowCamera motion={stage.motion} view={stage.view} title={!awake} />
+          <SmoothEdges />
         </Suspense>
       </Canvas>
 
       <header className="bar">
-        <p><b>Walk</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</p>
-        <p><b>Jog</b> <kbd>Shift</kbd> <b>Hop</b> <kbd>Space</kbd></p>
-        <p><b>Go or touch</b> click <b>Look</b> right drag</p>
+        <p className="touch"><b>Walk</b> tap the floor <b>Touch</b> tap a thing</p>
+        <p className="keys"><b>Walk</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</p>
+        <p className="keys"><b>Jog</b> <kbd>Shift</kbd> <b>Hop</b> <kbd>Space</kbd></p>
+        <p className="keys"><b>Go or touch</b> click <b>Look</b> right drag</p>
         <p className="switches">
           <button type="button" aria-pressed={drawerOpen} onClick={stage.toggleDrawer}>
             Drawer <kbd>E</kbd>

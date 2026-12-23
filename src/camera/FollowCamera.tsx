@@ -13,6 +13,10 @@ export interface View {
 export const HOME_YAW = Math.PI + 0.26;
 const SWING = 0.75;
 const HEIGHT = 0.98;
+/** How far from the middle of the room the camera goes along with Bit. It stops short to keep the room in frame. */
+const LEASH = { x: 1.1, z: 0.8 };
+const LEASH_PORTRAIT = { x: 2.4, z: 0.8 };
+const within = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v));
 
 interface Props {
   motion: Motion;
@@ -33,7 +37,7 @@ export function FollowCamera({ motion, view, title }: Props) {
     canvas.addEventListener('pointermove', (e) => {
       if (!(e.buttons & 2)) return;
       const turned = angleDelta(HOME_YAW, view.yaw - e.movementX * 0.004);
-      view.yaw = HOME_YAW + Math.min(SWING, Math.max(-SWING, turned));
+      view.yaw = HOME_YAW + within(turned, SWING);
       view.pitch = Math.min(0.9, Math.max(0.05, view.pitch + e.movementY * 0.003));
     }, { signal });
     return () => listeners.abort();
@@ -53,12 +57,13 @@ export function FollowCamera({ motion, view, title }: Props) {
       width,
       height,
     );
+    const leash = portrait ? LEASH_PORTRAIT : LEASH;
     const distance = portrait ? 7.4 : 5.3;
     const flat = Math.cos(view.pitch) * distance;
     // The camera goes along with Bit but never turns by itself, so left on the keys stays left on screen.
-    const wantX = motion.x - Math.sin(view.yaw) * flat;
+    const wantX = within(motion.x, leash.x) - Math.sin(view.yaw) * flat;
     const wantY = HEIGHT + Math.sin(view.pitch) * distance;
-    const wantZ = motion.z - Math.cos(view.yaw) * flat;
+    const wantZ = within(motion.z, leash.z) - Math.cos(view.yaw) * flat;
     const first = camera.userData.placed !== true;
     const ease = first ? 1 : 1 - Math.exp(-5 * dt);
     camera.userData.placed = true;

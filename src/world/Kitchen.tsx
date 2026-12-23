@@ -1,0 +1,160 @@
+import { Environment, Lightformer, useGLTF, useTexture } from '@react-three/drei';
+import { useMemo } from 'react';
+import {
+  Color,
+  DataTexture,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  MeshStandardMaterial,
+  NearestFilter,
+  ShaderChunk,
+  SRGBColorSpace,
+  type BufferGeometry,
+  type Mesh,
+  type Texture,
+} from 'three';
+import type { Stage } from '../app/stage';
+import { usePointing } from '../input/pointing';
+import type { Box } from '../robot/motion';
+import furniture from './kitchen-boxes.json';
+import palette from './kitchen-palette.json';
+import { Puffs } from './Puffs';
+
+const MODEL = '/assets/kitchen.glb';
+const ROOM_LIGHT = '/assets/kitchen-room-light.webp';
+const FURNITURE_LIGHT = '/assets/kitchen-furniture-light.webp';
+useGLTF.preload(MODEL);
+useTexture.preload([ROOM_LIGHT, FURNITURE_LIGHT]);
+
+export const HALF_WIDTH = 3;
+export const HALF_DEPTH = 2.3;
+
+/** What Bit cannot walk through: furniture, and the four sides of the room. */
+export const KITCHEN_BOXES: readonly Box[] = [
+  ...furniture.filter((box) => box.solid),
+  { x: HALF_WIDTH + 1, z: 0, halfX: 1, halfZ: HALF_DEPTH + 2 },
+  { x: -HALF_WIDTH - 1, z: 0, halfX: 1, halfZ: HALF_DEPTH + 2 },
+  { x: 0, z: HALF_DEPTH + 1, halfX: HALF_WIDTH + 2, halfZ: 1 },
+  { x: 0, z: -HALF_DEPTH - 1, halfX: HALF_WIDTH + 2, halfZ: 1 },
+];
+
+/** Same direction as SUN in art/blender/kitchen.py, so live and baked light agree. */
+const SUN = [-3.3, 6.6, 4.5] as const;
+/** LIGHT_RANGE in kitchen.py, times pi because the bake stores light already spread over a matte surface. */
+const LIGHT_SCALE = 1.6 * Math.PI;
+
+function strip(pixel: (paint: (typeof palette)[number]) => number[]): DataTexture {
+  const data = new Uint8Array(palette.flatMap((paint) => [...pixel(paint), 1].map((v) => Math.round(v * 255))));
+  const texture = new DataTexture(data, palette.length, 1);
+  texture.magFilter = texture.minFilter = NearestFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** The baked images already hold all the soft light, so the live soft light is switched off for the room. */
+const BAKED_ONLY = `irradiance = vec3(0.0);\n${ShaderChunk.lights_fragment_maps.replace(
+  'irradiance += getIBLIrradiance( geometryNormal );',
+  '',
+)}`;
+
+function createRoomPaints(roomLight: Texture, furnitureLight: Texture) {
+  const colour = strip((paint) => new Color(paint.colour).convertLinearToSRGB().toArray());
+  colour.colorSpace = SRGBColorSpace;
+  const surface = strip((paint) => [0, paint.roughness, paint.metalness]);
+
+  const lit = <T extends MeshLambertMaterial | MeshStandardMaterial>(material: T, light: Texture): T => {
+    light.flipY = false;
+    light.channel = 1;
+    light.colorSpace = SRGBColorSpace;
+    light.needsUpdate = true;
+    material.map = colour;
+    material.lightMap = light;
+    material.lightMapIntensity = LIGHT_SCALE;
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', BAKED_ONLY);
+    };
+    return material;
+  };
+  // Matte paints fill most of the screen and take the cheap material. Only metal and gloss pay for reflections.
+  const shiny = new MeshStandardMaterial({ roughnessMap: surface, metalnessMap: surface, roughness: 1, metalness: 1 });
+  return {
+    room: lit(new MeshLambertMaterial(), roomLight),
+    furniture: [lit(new MeshLambertMaterial(), furnitureLight), lit(shiny, furnitureLight)],
+    outside: new MeshBasicMaterial({ map: colour }),
+  };
+}
+
+const isShiny = palette.map((paint) => paint.metalness > 0 || paint.roughness < 0.4);
+
+/** Sorts the triangles so the matte ones draw with the first material and the shiny ones with the second. */
+function splitByShine(geometry: BufferGeometry): BufferGeometry {
+  if (geometry.groups.length) return geometry;
+  const paintAt = geometry.getAttribute('uv');
+  const corners = geometry.getIndex()!.array;
+  const matte: number[] = [];
+  const shiny: number[] = [];
+  for (let i = 0; i < corners.length; i += 3) {
+    const paint = Math.floor(paintAt.getX(corners[i]!) * palette.length);
+    (isShiny[paint] ? shiny : matte).push(corners[i]!, corners[i + 1]!, corners[i + 2]!);
+  }
+  geometry.setIndex([...matte, ...shiny]);
+  geometry.addGroup(0, matte.length, 0);
+  geometry.addGroup(matte.length, shiny.length, 1);
+  return geometry;
+}
+
+export function Kitchen({ stage }: { stage: Stage }) {
+  const { nodes } = useGLTF(MODEL);
+  const light = useTexture({ room: ROOM_LIGHT, furniture: FURNITURE_LIGHT });
+  const paints = useMemo(() => createRoomPaints(light.room, light.furniture), [light.room, light.furniture]);
+  const { floor, thing } = usePointing(stage);
+  const shape = (name: string) => (nodes[name] as Mesh).geometry;
+  const pieces = useMemo(() => splitByShine((nodes.furniture as Mesh).geometry), [nodes]);
+
+  return (
+    <>
+      <color attach="background" args={['#EFE4CF']} />
+      <hemisphereLight args={['#FFF8EE', '#D8C3A2', 0.45]} />
+      <directionalLight
+        position={SUN}
+        intensity={2.5}
+        color="#FFF1DF"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.014}
+        shadow-radius={4}
+        shadow-camera-left={-3.9}
+        shadow-camera-right={3.9}
+        shadow-camera-top={3.6}
+        shadow-camera-bottom={-3.1}
+        shadow-camera-near={2}
+        shadow-camera-far={13}
+      />
+      <Environment resolution={128} frames={1} environmentIntensity={0.62}>
+        <color attach="background" args={['#C9BCA6']} />
+        <Lightformer form="rect" intensity={3.2} color="#FFF4E2" position={[-3, 4, 4]} scale={[4, 3, 1]} />
+        <Lightformer form="rect" intensity={1.4} color="#DCE8FF" position={[4, 2, 2]} scale={[2, 4, 1]} />
+        <Lightformer form="rect" intensity={1.6} color="#FFFFFF" position={[0, 6, 0]} scale={[5, 5, 1]} />
+      </Environment>
+
+      <mesh geometry={pieces} material={paints.furniture} castShadow receiveShadow />
+      <mesh geometry={shape('floor')} material={paints.room} receiveShadow />
+      <mesh geometry={shape('walls')} material={paints.room} receiveShadow />
+      <mesh geometry={shape('outside')} material={paints.outside} />
+
+      {/* Unseen simple shapes catch the pointer, which is far cheaper than testing every cup and tile. */}
+      <mesh rotation-x={-Math.PI / 2} visible={false} {...floor}>
+        <planeGeometry args={[HALF_WIDTH * 2, HALF_DEPTH * 2]} />
+      </mesh>
+      <group {...thing}>
+        {furniture.map(({ x, z, halfX, halfZ, low, high }) => (
+          <mesh key={`${x},${z},${low}`} position={[x, (low + high) / 2, z]} visible={false}>
+            <boxGeometry args={[halfX * 2, high - low, halfZ * 2]} />
+          </mesh>
+        ))}
+      </group>
+      <Puffs />
+    </>
+  );
+}

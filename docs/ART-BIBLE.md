@@ -27,7 +27,16 @@ A 1970s portable radio that grew up tall: almost 1.9 m to the top of the head, a
 | Oak | `#C98F55` | Wood |
 
 The paints on Bit are in `src/robot/palette.json`. In the finished rooms persimmon belongs to Bit:
-furniture stays out of it so the player can always find the robot.
+furniture stays out of it so the player can always find the robot. The paints in the kitchen are in
+`src/world/kitchen-palette.json`.
+
+## The kitchen
+
+![The kitchen](../art/concepts/kitchen.png)
+
+Sage cupboards, oak worktops, a cream fridge, and one loud thing: the cobalt stove. A row of cobalt tiles
+ties it to Bit's gloves and boots. Shapes are chunky with soft edges, and things look used: a towel on the
+door, notes on the fridge, a pet's bowls by the wall. The front of the room is open, like a stage set.
 
 ## Wordmark
 

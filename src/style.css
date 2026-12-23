@@ -56,6 +56,13 @@ kbd {
 .bar p + p { border-left: var(--line); }
 .bar kbd + b, .bar p b:nth-of-type(2) { margin-left: 10px; }
 
+/* Phones get the two things a finger can do instead of a list of keys. */
+.touch { display: none; }
+@media (pointer: coarse) {
+  .keys, .bar kbd { display: none; }
+  .touch { display: block; }
+}
+
 .switches { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: flex-end; }
 .switches button { padding: 0; }
 .switches [aria-pressed='true'] kbd { background: var(--ink); color: var(--cream); }
@@ -85,7 +92,13 @@ kbd {
   97% { transform: scaleY(0.12); }
 }
 
-.pitch { width: min(300px, 30vw); }
+.pitch {
+  width: min(320px, 30vw);
+  padding: 18px;
+  border: var(--line);
+  border-radius: 14px;
+  background: var(--cream);
+}
 .pitch p { font: 600 20px/1.25 'Hanken Grotesk Variable', system-ui, sans-serif; }
 
 .start {

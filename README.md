@@ -2,15 +2,17 @@
 
 A cozy game about a tall house robot and a lot of mess.
 
-**[Play the test floor](https://tidybit-two.vercel.app)**
+**[Play it in your browser](https://tidybit-two.vercel.app)**
 
 ![Bit, an orange robot shaped like a 1970s radio, waving](art/concepts/bit-three-quarter.png)
 
 You drive Bit around a home and do the chores: dishes, laundry, watering, and looking after the people
 who live there. It runs in the browser.
 
-**Where it is now:** Bit walks, jogs, hops, reaches and pulls faces on a test floor. The kitchen comes
-next. The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
+**Where it is now:** Bit walks, jogs, hops, reaches and pulls faces in the kitchen. The chores come next.
+The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
+
+![The kitchen: sage cupboards, a cobalt stove, a cream fridge and a round table](art/concepts/kitchen.png)
 
 ## Controls
 
@@ -41,11 +43,14 @@ pnpm dev
 | `pnpm test` | Tests the movement rules |
 | `pnpm play` | Plays the built game in Chrome (run `pnpm build` first) |
 
-To rebuild the model, install Blender 5.3 and follow the note at the top of
-[art/blender/bit.py](art/blender/bit.py). The game loads the soft-shadow image as WebP:
+To rebuild the models, install Blender 5.3 and follow the notes at the top of
+[art/blender/bit.py](art/blender/bit.py) and [art/blender/kitchen.py](art/blender/kitchen.py). The game
+loads the baked light as WebP:
 
 ```
 ffmpeg -i art/blender/bit-ao.png -quality 88 public/assets/bit-ao.webp
+ffmpeg -i art/blender/kitchen-room-light.png -quality 92 public/assets/kitchen-room-light.webp
+ffmpeg -i art/blender/kitchen-furniture-light.png -quality 92 public/assets/kitchen-furniture-light.webp
 ```
 
 ## More

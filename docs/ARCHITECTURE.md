@@ -62,6 +62,30 @@ from its joint. The whole robot shares one material:
   Change a colour there and both the game and the Blender pictures follow.
 - The second UV set carries baked soft shadow (`bit-ao.webp`).
 
+## The kitchen
+
+`art/blender/kitchen.py` builds the room the same way and writes four things:
+
+| File | Holds |
+| --- | --- |
+| `kitchen.glb` | Four objects: `floor`, `walls`, `furniture`, and `outside` (the view from the window) |
+| `kitchen-room-light.webp`, `kitchen-furniture-light.webp` | Soft light, baked. Direct sun is left out |
+| `src/world/kitchen-boxes.json` | A box round each piece of furniture |
+
+`src/world/Kitchen.tsx` puts them together. The sun is live, so Bit's shadow falls on the floor and
+furniture shades Bit. Everything softer comes from the baked images, and the room's live soft light is
+switched off so it is not counted twice.
+
+The boxes do two jobs: the solid ones stop Bit, and all of them catch clicks, which is far cheaper than
+testing every cup and tile. The camera follows Bit on a short leash so the room stays in frame.
+
+Reflections are the expensive part of a surface, so only metal and glossy paint get them. Matte paint uses a
+cheaper material. When frames stay slow, `App.tsx` lowers the resolution of the 3D picture a step at a
+time, down to three quarters. The page text stays sharp.
+
+`src/camera/SmoothEdges.tsx` softens jagged edges after the picture is drawn. The browser's built-in smoothing
+gave slightly cleaner thin lines but cost about 10 ms of a 25 ms frame on built-in graphics.
+
 ## Limits
 
 | | Limit |
@@ -74,5 +98,7 @@ from its joint. The whole robot shares one material:
 `tests/play.spec.ts` checks the first two on every run.
 
 Measured on 2026-12-23 on a Ryzen 3 7330U laptop with built-in graphics, 1920 by 1080, walking, jogging and
-hopping for 8 seconds: 59 frames a second on average. 95% of frames took 18.1 ms or less and the slowest
-took 71 ms. That is the test floor only; the kitchen gets its own measurement.
+hopping for 8 seconds, with other programs running. Two runs of the kitchen averaged 58.4 and 57.3 frames a
+second at full resolution. 95% of frames took 23.1 ms or less and the slowest took 83 ms. The empty test
+floor, measured between them, averaged 60.1, so the kitchen is just short of the 60 in the game plan. It draws
+170,341 triangles in 62 draw calls.

@@ -30,16 +30,18 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => expect(problems).toEqual([]));
 
 test('walks, jogs faster, and stops when the key is let go', async ({ page }) => {
-  await page.keyboard.down('KeyW');
+  // From the counter towards the open side, the only straight run long enough to reach full speed.
+  await page.evaluate(() => { Object.assign(window.stage.motion, { x: 0, z: -1.2 }); });
+  const from = await bit(page);
+  await page.keyboard.down('KeyS');
   await page.waitForTimeout(900);
   const walk = await bit(page);
   await page.keyboard.down('ShiftLeft');
-  await page.waitForTimeout(700);
-  const jog = await bit(page);
+  // Watched all the way, because the far wall stops Bit about a second into the jog.
+  await expect.poll(async () => (await bit(page)).speed, { intervals: [50] }).toBeGreaterThan(walk.speed * 1.4);
   await page.keyboard.up('ShiftLeft');
-  await page.keyboard.up('KeyW');
-  expect(Math.hypot(walk.x, walk.z)).toBeGreaterThan(0.7);
-  expect(jog.speed).toBeGreaterThan(walk.speed * 1.4);
+  await page.keyboard.up('KeyS');
+  expect(Math.hypot(walk.x - from.x, walk.z - from.z)).toBeGreaterThan(0.7);
   await expect.poll(async () => (await bit(page)).speed).toBeLessThan(0.05);
 });
 
@@ -96,14 +98,38 @@ test('stops when the window loses focus with a key held', async ({ page }) => {
   await expect.poll(async () => (await bit(page)).speed).toBeLessThan(0.05);
 });
 
-test('stays on the floor when run into the wall', async ({ page }) => {
-  await page.evaluate(() => { window.stage.motion.z = -5.5; });
+test('never walks through walls or furniture', async ({ page }) => {
   await page.keyboard.down('ShiftLeft');
-  await page.keyboard.down('KeyW');
-  await page.waitForTimeout(1500);
-  const { x, z } = await bit(page);
-  expect(Math.abs(x)).toBeLessThanOrEqual(7);
-  expect(Math.abs(z)).toBeLessThanOrEqual(7);
+  for (const key of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyW']) {
+    await page.keyboard.down(key);
+    await page.waitForTimeout(1100);
+    await page.keyboard.up(key);
+    const { x, z } = await bit(page);
+    expect(Math.abs(x), key).toBeLessThan(2.7);
+    expect(z, key).toBeLessThan(2);
+    expect(z, key).toBeGreaterThan(-1.35);
+    const gap = await page.evaluate(() => Math.min(...window.stage.boxes.map((box) => Math.hypot(
+      Math.max(Math.abs(window.stage.motion.x - box.x) - box.halfX, 0),
+      Math.max(Math.abs(window.stage.motion.z - box.z) - box.halfZ, 0),
+    ))));
+    expect(gap, key).toBeGreaterThan(0.3);
+  }
+});
+
+test('walks up to the sink and puts a hand on it when clicked', async ({ page }) => {
+  await page.evaluate(() => {
+    const { pointer } = window.stage;
+    pointer.held = false;
+    window.stage.send(pointer.target.clone().set(-1, 0.92, -1.75), true);
+  });
+  await expect.poll(async () => page.evaluate(() => {
+    const { scene, motion } = window.stage;
+    const near = ['handL', 'handR'].map((name) => {
+      const at = scene!.getObjectByName(name)!.matrixWorld.elements;
+      return Math.hypot(at[12]! + 1, at[13]! - 0.92, at[14]! + 1.75);
+    });
+    return motion.z < -1 && Math.min(...near) < 0.22;
+  })).toBe(true);
 });
 
 test('shows every mood and opens the drawer', async ({ page }) => {

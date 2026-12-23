@@ -271,12 +271,12 @@ export function Bit({ stage }: { stage: Stage }) {
     body.quaternion.setFromEuler(scratch.euler.set(s.lean.x, m.yaw + s.twist.x, s.roll.x, 'YXZ'));
 
     // --- head ---
-    // The face is how Bit talks, so the head keeps turning to the player, or to the job in hand.
+    // The face is how Bit talks, so the head keeps turning to the player. A new job gets a short look first.
     const { camera } = frame;
     const viewer = angleDelta(m.yaw + s.twist.x, Math.atan2(camera.position.x - m.x, camera.position.z - m.z));
     if (Math.abs(viewer) < 2.5) s.headSide = Math.sign(viewer) || 1;
     const watch = Math.abs(viewer) < 2.5 ? clamp(viewer, -HEAD_TURN, HEAD_TURN) : s.headSide * HEAD_TURN;
-    stepSpring(s.headYaw, reaching ? clamp(pointAt, -0.8, 0.8) * 0.6 + watch * 0.4 : watch + stance.glance, 8, 0.9, dt);
+    stepSpring(s.headYaw, reaching && s.touching < TOUCH_TIME ? clamp(pointAt, -0.8, 0.8) * 0.6 + watch * 0.4 : watch + stance.glance, 8, 0.9, dt);
     stepSpring(s.nod, stance.nod + low * 0.35 - s.lean.x * Math.cos(s.headYaw.x) * 0.8 - 0.06, 11, 0.7, dt);
     bit.head.quaternion.setFromEuler(scratch.euler.set(s.nod.x, s.headYaw.x, -s.roll.x * 0.6, 'YXZ'));
 
