@@ -14,10 +14,10 @@ import {
   type Texture,
 } from 'three';
 import type { Stage } from '../app/stage';
+import type { Dirt } from '../chores/counters/dirt';
+import { createGrimePaint, Grime } from '../chores/counters/Grime';
 import { usePointing } from '../input/pointing';
 import type { Box } from '../robot/motion';
-import type { Dirt } from './dirt';
-import { createGrimePaint, Grime } from './Grime';
 import furniture from './kitchen-boxes.json';
 import palette from './kitchen-palette.json';
 import { Puffs } from './Puffs';

@@ -12,10 +12,10 @@ import {
   type Material,
   type Mesh,
 } from 'three';
-import { usePanel, useProgress, type Stage } from '../app/stage';
-import { countWipe, MOSTLY } from '../chores/counters/rules';
+import { usePanel, useProgress, type Stage } from '../../app/stage';
+import { countWipe, MOSTLY } from './rules';
 import { CELL, VISIBLE, type Dirt } from './dirt';
-import { WORKTOP_HEIGHT } from './worktop';
+import { WORKTOP_HEIGHT } from '../../world/worktop';
 
 /** The cloth is round, so what it covers is what it cleans. */
 export const CLOTH_RADIUS = 0.08;

@@ -4,8 +4,8 @@ import type { Chore } from '../../game/chore';
 export const MOSTLY = 0.75;
 /** Enough to call it spotless. The last scraps go by themselves. */
 export const SPOTLESS = 0.95;
-/** Two long wipes can do it all, so this leaves room for missed bits. */
-export const FEW_WIPES = 10;
+/** A scripted careful player needed 2 and a hasty one 12, so this rewards care without asking for perfection. */
+export const FEW_WIPES = 8;
 
 export interface CounterWork {
   /** 0 to 1. */

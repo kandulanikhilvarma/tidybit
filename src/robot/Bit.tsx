@@ -37,9 +37,6 @@ const CLOTH_AHEAD = 0.075;
 const CLOTH_KEEP = 0.065;
 const WORKTOP = new Plane(new Vector3(0, 1, 0), -WORKTOP_HEIGHT);
 const UP = new Vector3(0, 1, 0);
-/** The player's view of the counter follows the cloth once it is this far to either side of the middle. */
-const VIEW_NEAR = 0.45;
-const VIEW_FAR = 0.1;
 /** The view stays at the counter this long after the last stroke. */
 const LINGER = 3;
 
@@ -207,10 +204,7 @@ export function Bit({ stage }: { stage: Stage }) {
       }
       keepOnWorktop(spot, wiping, CLOTH_KEEP);
       s.wipeHand = handFor(spot.x, s.wipeHand);
-      const [low, high] = s.wipeHand === 'right' ? [VIEW_NEAR, VIEW_FAR] : [VIEW_FAR, VIEW_NEAR];
-      view.work ??= { x: spot.x, hand: s.wipeHand };
-      view.work.hand = s.wipeHand;
-      view.work.x = clamp(view.work.x, spot.x - low, spot.x + high);
+      view.work = { x: spot.x, hand: s.wipeHand };
       s.rested = 0;
     } else {
       s.drag.release();

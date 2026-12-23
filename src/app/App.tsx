@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { Suspense, useState } from 'react';
 import { NeutralToneMapping, PCFShadowMap } from 'three';
 import { FollowCamera } from '../camera/FollowCamera';
+import { WipeHint } from '../chores/counters/WipeHint';
 import { SmoothEdges } from '../camera/SmoothEdges';
 import { Bit } from '../robot/Bit';
 import { MOODS, type Mood } from '../robot/face';
@@ -76,6 +77,7 @@ export function App({ stage }: { stage: Stage }) {
         </div>
       </main>
 
+      <WipeHint stage={stage} />
       <ChoreNote stage={stage} />
 
       <nav className="moods" aria-label="Bit's mood" inert={!awake}>

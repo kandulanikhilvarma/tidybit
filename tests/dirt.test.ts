@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CELL, createDirt, type DirtMap } from '../src/world/dirt';
+import { CELL, createDirt, type DirtMap } from '../src/chores/counters/dirt';
 import { isCovered, keepOnWorktop, STRETCHES, stretchAt, THINGS } from '../src/world/worktop';
 
 const RADIUS = 0.08;
@@ -22,6 +22,18 @@ describe('wiping', () => {
         if (off > RADIUS) expect(dirt.left[row * map.columns + column]).toBe(115);
       }
     }
+  });
+
+  it('points to the dirtiest place first and forgets the clean ones', () => {
+    const dirt = createDirt(map, (_, amount, stains) => { amount.fill(0.45); stains.fill(255); });
+    expect(dirt.heaps()).toHaveLength(5);
+    for (let z = 0; z <= 0.3; z += 0.05) dirt.wipe(-0.1, z, 0.5, z, RADIUS);
+    const [worst] = dirt.heaps();
+    expect(worst!.x).toBeGreaterThan(0.6);
+    expect(worst!.z).toBeCloseTo(0.25);
+    expect(dirt.heaps().at(-1)!.z).toBeGreaterThan(0.38);
+    dirt.clear();
+    expect(dirt.heaps()).toEqual([]);
   });
 
   it('does nothing while the cloth is still', () => {

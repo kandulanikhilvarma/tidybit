@@ -6,6 +6,8 @@ export const CELL = 0.005;
 export const VISIBLE = 0.2;
 /** Grime rubbed off per metre the cloth travels over it. Thin film goes in one pass, jam takes two. */
 const RUB = 7.5;
+/** Columns to a heap: 20 cm of worktop. */
+const HEAP = 40;
 
 export interface DirtMap {
   readonly x0: number;
@@ -23,6 +25,8 @@ export interface Dirt extends DirtMap {
   readonly version: number;
   /** Rubs along a straight line and says how many squares came clean. */
   wipe(x0: number, z0: number, x1: number, z1: number, radius: number): number;
+  /** The middle of the grime in each 20 cm of worktop, worst looking first. */
+  heaps(): { x: number; z: number }[];
   /** 0 when nothing has been wiped, 1 when no grime shows. */
   cleanFraction(): number;
   clear(): void;
@@ -100,6 +104,26 @@ export function createDirt(
       showing -= cleaned;
       if (touched) version++;
       return cleaned;
+    },
+    heaps() {
+      const found = Array.from({ length: Math.ceil(columns / HEAP) }, () => ({ weight: 0, column: 0, row: 0 }));
+      for (let i = 0; i < amount.length; i++) {
+        if (amount[i]! <= VISIBLE) continue;
+        const column = i % columns;
+        const heap = found[Math.floor(column / HEAP)]!;
+        // Thick jam should draw the eye before a thin film does.
+        const weight = amount[i]! * stains[i * 4 + 3]!;
+        heap.weight += weight;
+        heap.column += weight * column;
+        heap.row += weight * Math.floor(i / columns);
+      }
+      return found
+        .filter((heap) => heap.weight > 0)
+        .sort((a, b) => b.weight - a.weight)
+        .map(({ weight, column, row }) => ({
+          x: left0 + (column / weight + 0.5) * CELL,
+          z: back0 + (row / weight + 0.5) * CELL,
+        }));
     },
     cleanFraction: () => (total === 0 ? 1 : 1 - showing / total),
     clear: () => refill(null),

@@ -205,6 +205,33 @@ const cleanTo = (page: Page, enough: number) =>
     }
   }, enough);
 
+test("keeps Bit's whole head on a phone screen while it wipes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(500);
+  await page.mouse.move(...await onScreen(page, -0.3, -1.8));
+  await page.mouse.down();
+  await page.waitForTimeout(2500);
+  const edges = await page.evaluate(() => {
+    const { scene, camera, pointer } = window.stage;
+    const middle = scene!.getObjectByName('head')!.getWorldPosition(pointer.target.clone());
+    const right = pointer.target.clone().setFromMatrixColumn(camera!.matrixWorld, 0);
+    return [-0.24, 0.24].map((side) => middle.clone().addScaledVector(right, side).project(camera!).x);
+  });
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.stage.view.work)).not.toBeNull();
+  expect(edges[0]).toBeGreaterThan(-1);
+  expect(edges[1]).toBeLessThan(1);
+});
+
+test('points at the mess until Bit starts wiping', async ({ page }) => {
+  const hint = page.locator('.hint');
+  await expect(hint).toHaveAttribute('data-shown', 'true');
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  await page.mouse.click(...await onScreen(page, -0.36, -1.76));
+  await expect(hint).toHaveAttribute('data-shown', 'false');
+  await expect(page.getByRole('complementary', { name: 'Chore' })).toBeVisible();
+});
+
 test('gives the first star at 75 percent and lets the player go on', async ({ page }) => {
   await cleanTo(page, 0.75);
   await page.mouse.click(...await onScreen(page, -0.36, -1.76));

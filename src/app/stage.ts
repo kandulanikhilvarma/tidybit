@@ -9,7 +9,7 @@ import { MOODS, type Mood } from '../robot/face';
 import { BODY_RADIUS, createMotion, type Box, type Motion } from '../robot/motion';
 import { findRoute, type Spot } from '../robot/route';
 import { COUNTER_STAND, handFor, standFor } from '../robot/wiping';
-import { createDirt, type Dirt } from '../world/dirt';
+import { createDirt, type Dirt } from '../chores/counters/dirt';
 import type { Stretch } from '../world/worktop';
 
 interface Panel {

@@ -1,5 +1,5 @@
 import { CELL, VISIBLE, type DirtMap } from './dirt';
-import { isCovered, STRETCHES } from './worktop';
+import { isCovered, STRETCHES } from '../../world/worktop';
 
 type Colour = readonly [number, number, number];
 
