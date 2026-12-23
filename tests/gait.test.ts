@@ -39,13 +39,13 @@ describe('walking feet', () => {
 
   it('takes regular steps and reports each landing once', () => {
     const steps = walk.reduce((n, f) => n + f.landed, 0);
-    expect(steps).toBeGreaterThan(14);
-    expect(steps).toBeLessThan(32);
+    expect(steps).toBeGreaterThan(8);
+    expect(steps).toBeLessThan(14);
   });
 
   it('keeps both feet within reach of the hips, walking or jogging', () => {
     const jog = simulate(() => ({ ...still, z: 1, jog: true }), 3);
-    for (const [frames, reach] of [[walk, 0.3], [jog, 0.45]] as const) {
+    for (const [frames, reach] of [[walk, 0.34], [jog, 0.5]] as const) {
       for (const f of frames.slice(30)) {
         expect(Math.abs(f.left.z - f.m.z)).toBeLessThan(reach);
         expect(Math.abs(f.right.z - f.m.z)).toBeLessThan(reach);

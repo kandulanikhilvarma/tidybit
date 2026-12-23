@@ -5,7 +5,7 @@ Date: 2026-12-23
 
 ## 1. The game in short
 
-You are **Bit**, a small house robot on its first job. You walk around a warm, sunlit home and do every chore by hand: wash up, cook, mop, fold, water the garden, walk to the shop and carry the groceries back. Each chore leaves the home visibly better. Stars reward doing it neatly and with style. Nobody loses.
+You are **Bit**, a tall house robot on its first job. You walk around a warm, sunlit home and do every chore by hand: wash up, cook, mop, fold, water the garden, walk to the shop and carry the groceries back. Each chore leaves the home visibly better. Stars reward doing it neatly and with style. Nobody loses.
 
 **Runs on:** web browsers first, then Android and iPhone from the same code.
 
@@ -54,13 +54,13 @@ Bit has to be recognisable from its shadow and must not be mistaken for Voxel. V
 
 | Part | Design | Why |
 |---|---|---|
-| Body | One rounded, stout shell, like a 1970s portable radio. About 110 cm tall | Friendly, readable at phone size |
+| Body | One slim rounded shell, like a 1970s portable radio. Almost 190 cm tall | Friendly, readable at phone size |
 | Colour | Persimmon orange enamel, cream front plate, cobalt blue sleeves and feet, small scuffs at the edges | Matches the interface colours |
 | Face | Dark glass strip with a 24 x 10 dot display. Eyes, moods and icons are drawn in dots | Many expressions, very cheap to draw |
 | Handle | A carry handle on top that tilts like an eyebrow | Shows mood from any distance |
 | Belly drawer | A real drawer that slides out | It is the inventory: keys, spoons and lost socks go in it |
 | Arms | Telescoping, with soft three-finger mitts | Reaches high shelves; good comedy |
-| Legs and feet | Two short legs, chunky rubber boots | Clear footsteps, planted stance |
+| Legs and feet | Two long legs with visible knees, chunky rubber boots | Clear footsteps, planted stance |
 | Tools | Mitts click off and swap for sponge, mop, whisk, shears, hose | Every chore has its own look and sound |
 
 **Personality:** earnest, proud, slightly clumsy. Loves a mess. Never talks in words.

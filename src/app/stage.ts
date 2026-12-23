@@ -1,10 +1,11 @@
-import { Vector3, type WebGLRenderer } from 'three';
+import { Vector3, type Camera, type Scene, type WebGLRenderer } from 'three';
 import { create } from 'zustand';
 import { createBitSounds, type BitSounds } from '../audio/bitSounds';
-import type { View } from '../camera/FollowCamera';
+import { HOME_YAW, type View } from '../camera/FollowCamera';
 import { createKeyboard, type Keyboard } from '../input/keyboard';
 import { MOODS, type Mood } from '../robot/face';
-import { createMotion, type Box, type Motion } from '../robot/motion';
+import { BODY_RADIUS, createMotion, type Box, type Motion } from '../robot/motion';
+import { findRoute, type Spot } from '../robot/route';
 
 interface Panel {
   awake: boolean;
@@ -27,27 +28,36 @@ export interface Stage {
   readonly boxes: readonly Box[];
   readonly keyboard: Keyboard;
   readonly sounds: BitSounds;
-  /** Where the player points in the room, and whether Bit should reach for it. */
-  readonly pointer: { target: Vector3; reaching: boolean };
+  /** Where the player points in the room. */
+  readonly pointer: { target: Vector3; held: boolean };
+  /** Somewhere the player sent Bit, and the thing to touch once there. Driving with the keys cancels it. */
+  errand: { route: Spot[]; touch: Vector3 | null } | null;
   readonly mood: Mood;
   readonly drawerOpen: boolean;
   renderer: WebGLRenderer | null;
+  scene: Scene | null;
+  camera: Camera | null;
   wake(): void;
+  send(to: Vector3, touch: boolean): void;
   setMood(mood: Mood): void;
   toggleDrawer(): void;
   toggleMute(): void;
 }
+
+/** Close enough to touch something without taking a step. */
+const ARM_REACH = 0.95;
 
 export function createStage(boxes: readonly Box[]): Stage {
   const sounds = createBitSounds();
 
   const stage: Stage = {
     motion: createMotion(),
-    view: { yaw: Math.PI + 0.5, pitch: 0.24 },
+    view: { yaw: HOME_YAW, pitch: 0.2 },
     boxes,
     keyboard: createKeyboard(press),
     sounds,
-    pointer: { target: new Vector3(0, 0.6, 3), reaching: false },
+    pointer: { target: new Vector3(0, 1.4, 6), held: false },
+    errand: null,
     get mood() {
       const { awake, mood } = usePanel.getState();
       return awake ? mood : 'sleepy';
@@ -56,10 +66,19 @@ export function createStage(boxes: readonly Box[]): Stage {
       return usePanel.getState().drawerOpen;
     },
     renderer: null,
+    scene: null,
+    camera: null,
     wake() {
       if (usePanel.getState().awake) return;
       usePanel.setState({ awake: true });
       void sounds.wake().then(() => sounds.say('curious'));
+    },
+    send(to, touch) {
+      const near = Math.hypot(to.x - stage.motion.x, to.z - stage.motion.z) < ARM_REACH;
+      stage.errand = {
+        route: touch && near ? [] : findRoute(stage.motion, to, BODY_RADIUS, boxes),
+        touch: touch ? to.clone() : null,
+      };
     },
     setMood(mood) {
       usePanel.setState({ mood });

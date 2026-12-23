@@ -1,8 +1,8 @@
 # tidybit
 
-A cozy game about a small house robot and a lot of mess.
+A cozy game about a tall house robot and a lot of mess.
 
-**[Play the test floor](https://tidybit-two.vercel.app)** (needs a keyboard and mouse)
+**[Play the test floor](https://tidybit-two.vercel.app)**
 
 ![Bit, an orange robot shaped like a 1970s radio, waving](art/concepts/bit-three-quarter.png)
 
@@ -19,7 +19,8 @@ next. The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 | W A S D or arrows | Walk |
 | Shift | Jog |
 | Space | Hop |
-| Hold click | Reach for that spot |
+| Click or tap the floor | Walk there |
+| Click or tap a thing | Go and touch it |
 | Right drag | Look around |
 | E | Belly drawer |
 | 1 to 8 | Moods |

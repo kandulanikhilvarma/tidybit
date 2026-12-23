@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A cozy game about a small house robot and a lot of mess.",
+  "description": "A cozy game about a tall house robot and a lot of mess.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",

@@ -28,10 +28,10 @@ export function App({ stage }: { stage: Stage }) {
         shadows={{ type: PCFShadowMap }}
         dpr={[1, 1.5]}
         camera={{ fov: 35, near: 0.1, far: 40 }}
-        onCreated={({ gl }) => {
+        onCreated={({ gl, scene, camera }) => {
           gl.toneMapping = NeutralToneMapping;
           gl.toneMappingExposure = 0.92;
-          stage.renderer = gl;
+          Object.assign(stage, { renderer: gl, scene, camera });
         }}
       >
         <Suspense fallback={null}>
@@ -44,7 +44,7 @@ export function App({ stage }: { stage: Stage }) {
       <header className="bar">
         <p><b>Walk</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</p>
         <p><b>Jog</b> <kbd>Shift</kbd> <b>Hop</b> <kbd>Space</kbd></p>
-        <p><b>Reach</b> hold click <b>Look</b> right drag</p>
+        <p><b>Go or touch</b> click <b>Look</b> right drag</p>
         <p className="switches">
           <button type="button" aria-pressed={drawerOpen} onClick={stage.toggleDrawer}>
             Drawer <kbd>E</kbd>
@@ -58,7 +58,7 @@ export function App({ stage }: { stage: Stage }) {
       <main className="title" inert={awake}>
         <h1><Wordmark /></h1>
         <div className="pitch">
-          <p>Bit is a small house robot. Take the first walk.</p>
+          <p>Bit is a house robot. Take the first walk.</p>
           <button type="button" className="start" onClick={stage.wake}>Wake Bit</button>
         </div>
       </main>

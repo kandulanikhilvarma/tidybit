@@ -1,11 +1,13 @@
 import { angleDelta, JOG_SPEED, WALK_SPEED } from './motion';
 
 /** Sideways distance from the middle of the body to each foot. */
-export const FOOT_SPREAD = 0.13;
+export const FOOT_SPREAD = 0.115;
 
 const CREEP = 0.2;
 const SETTLE_DISTANCE = 0.02;
 const SETTLE_TURN = 0.3;
+/** A foot this far from its hip has been left behind, whatever the direction of travel. */
+const ASTRAY = 0.4;
 
 export interface BodyPose {
   x: number;
@@ -35,6 +37,7 @@ interface Swing {
   fromX: number;
   fromZ: number;
   fromYaw: number;
+  fromPitch: number;
 }
 
 export interface Gait {
@@ -55,7 +58,7 @@ export function createGait(): Gait {
   const foot = (sign: number): Foot => ({
     x: FOOT_SPREAD * sign, y: 0, z: 0, yaw: 0, pitch: 0, planted: true,
   });
-  const swing = (): Swing => ({ t: 1, duration: 1, fromX: 0, fromZ: 0, fromYaw: 0 });
+  const swing = (): Swing => ({ t: 1, duration: 1, fromX: 0, fromZ: 0, fromYaw: 0, fromPitch: 0 });
   return {
     left: foot(1),
     right: foot(-1),
@@ -73,8 +76,8 @@ function home(body: BodyPose, side: Side) {
 
 function swingTime(speed: number): number {
   return speed <= WALK_SPEED
-    ? mix(0.22, 0.17, speed / WALK_SPEED)
-    : mix(0.17, 0.12, Math.min((speed - WALK_SPEED) / (JOG_SPEED - WALK_SPEED), 1));
+    ? mix(0.4, 0.35, speed / WALK_SPEED)
+    : mix(0.35, 0.26, Math.min((speed - WALK_SPEED) / (JOG_SPEED - WALK_SPEED), 1));
 }
 
 export function stepGait(g: Gait, body: BodyPose, dt: number): void {
@@ -83,7 +86,10 @@ export function stepGait(g: Gait, body: BodyPose, dt: number): void {
   if (g.airborne) return touchDown(g);
 
   const speed = Math.hypot(body.vx, body.vz);
-  for (const side of SIDES) if (!g[side].planted) carry(g, side, body, speed, dt);
+  for (const side of SIDES) {
+    if (g[side].planted) roll(g[side], body, speed, dt);
+    else carry(g, side, body, speed, dt);
+  }
 
   const side = speed > CREEP ? strideFoot(g, body, speed) : settleFoot(g, body);
   if (side) lift(g, side, speed);
@@ -112,15 +118,30 @@ function touchDown(g: Gait): void {
 function plant(g: Gait, side: Side): void {
   const foot = g[side];
   foot.y = 0;
-  foot.pitch = 0;
   foot.planted = true;
   g.landed.push(side);
+}
+
+/** How far the body has moved past a foot, along the way it is going. */
+function behindBy(foot: Foot, body: BodyPose, speed: number): number {
+  if (speed < CREEP) return 0;
+  return ((body.x - foot.x) * body.vx + (body.z - foot.z) * body.vz) / speed;
+}
+
+/** A planted foot comes down flat, then peels off the floor heel first as the body moves past it. */
+function roll(foot: Foot, body: BodyPose, speed: number, dt: number): void {
+  const heel = Math.min(Math.max((behindBy(foot, body, speed) - 0.06) / 0.3, 0), 1) * 0.65;
+  foot.pitch = mix(foot.pitch, heel, 1 - Math.exp(-20 * dt));
 }
 
 function carry(g: Gait, side: Side, body: BodyPose, speed: number, dt: number): void {
   const foot = g[side];
   const swing = g.swing[side];
-  swing.t = Math.min(swing.t + dt / swing.duration, 1);
+  const mate = g[other(side)];
+  // When Bit sets off, the standing foot is left behind faster than a normal step can answer.
+  const late = mate.planted ? behindBy(mate, body, speed) - speed * swingTime(speed) / 2 : 0;
+  const hurry = 1 + Math.min(Math.max(late * 12, 0), 1.5);
+  swing.t = Math.min(swing.t + (dt * hurry) / swing.duration, 1);
 
   // Aim half a stance ahead of where the hip will be, so the foot passes under the body mid-stance.
   const lead = (1 - swing.t) * swing.duration + swingTime(speed) / 2;
@@ -131,8 +152,8 @@ function carry(g: Gait, side: Side, body: BodyPose, speed: number, dt: number): 
   foot.yaw = swing.fromYaw + angleDelta(swing.fromYaw, body.yaw) * ease;
 
   const effort = Math.min(speed / WALK_SPEED, 1.6);
-  foot.y = Math.sin(Math.PI * swing.t) * (0.035 + 0.035 * effort);
-  foot.pitch = Math.sin(Math.PI * 2 * swing.t) * 0.4 * effort;
+  foot.y = Math.sin(Math.PI * swing.t) * (0.045 + 0.04 * effort);
+  foot.pitch = mix(swing.fromPitch, -0.24 * effort, ease);
   if (swing.t === 1) plant(g, side);
 }
 
@@ -145,7 +166,7 @@ function strideFoot(g: Gait, body: BodyPose, speed: number): Side | null {
 
   const under = home(body, side);
   const behind = ((under.x - g[side].x) * body.vx + (under.z - g[side].z) * body.vz) / speed;
-  const astray = Math.hypot(under.x - g[side].x, under.z - g[side].z) > 0.2;
+  const astray = Math.hypot(under.x - g[side].x, under.z - g[side].z) > ASTRAY;
   return behind > speed * swingTime(speed) * 0.3 || astray ? side : null;
 }
 
@@ -169,6 +190,7 @@ function lift(g: Gait, side: Side, speed: number): void {
     fromX: foot.x,
     fromZ: foot.z,
     fromYaw: foot.yaw,
+    fromPitch: foot.pitch,
   };
   g.next = other(side);
 }

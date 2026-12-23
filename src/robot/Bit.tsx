@@ -7,9 +7,10 @@ import { puff } from '../world/Puffs';
 import { drawFace, FACE_H, FACE_W, type Mood } from './face';
 import { createGait, stepGait, type Side } from './gait';
 import { solveLimb } from './limbs';
-import { angleDelta, pushOut, stepMotion } from './motion';
+import { angleDelta, BODY_RADIUS, JOG_SPEED, pushOut, stepMotion } from './motion';
 import { createFaceMaterial, createPaint } from './paint';
 import { idleAct, moodStance, walkStance, type Point, type Stance } from './pose';
+import { follow } from './route';
 import { spring, stepSpring, type Spring } from './spring';
 
 const MODEL = '/assets/bit.glb';
@@ -17,12 +18,15 @@ const SHADE = '/assets/bit-ao.webp';
 useGLTF.preload(MODEL);
 useTexture.preload(SHADE);
 
-const WAIST = 0.36;
-const RADIUS = 0.34;
-const ARM_STRETCH = 1.7;
-const LEG_STRETCH = 1.7;
-const PALM = 0.11;
-const DRAWER_OUT = 0.17;
+const WAIST = 0.94;
+const ARM_STRETCH = 1.6;
+const LEG_STRETCH = 1.08;
+const PALM = 0.125;
+const DRAWER_OUT = 0.15;
+/** How far the head turns, a little further than a person's. */
+const HEAD_TURN = 2.3;
+/** A tap makes Bit touch a thing for this long; holding keeps the hand there. */
+const TOUCH_TIME = 0.8;
 
 const SIDES: readonly Side[] = ['left', 'right'];
 const FINGERS = ['finger1', 'finger2', 'finger3'] as const;
@@ -77,6 +81,7 @@ function assemble(scene: Object3D, shade: Parameters<typeof createPaint>[0]) {
   });
   const built = {
     body: get('body'),
+    head: get('head'),
     handle: get('handle'),
     drawer: get('drawer'),
     left: limbs('L'),
@@ -93,7 +98,7 @@ function assemble(scene: Object3D, shade: Parameters<typeof createPaint>[0]) {
   };
 }
 
-const hand = (x: number): HandSprings => [spring(x), spring(0.04), spring(0.05)];
+const hand = (x: number): HandSprings => [spring(x), spring(0), spring(0.08)];
 
 function createState() {
   return {
@@ -103,10 +108,16 @@ function createState() {
     roll: spring(),
     twist: spring(),
     sink: spring(),
+    sway: spring(),
+    headYaw: spring(),
+    nod: spring(),
+    headSide: 1,
+    touching: 0,
+    stuck: 0,
     handle: spring(),
     curl: spring(0.35),
     drawer: spring(),
-    hands: { left: hand(0.41), right: hand(-0.41) },
+    hands: { left: hand(0.42), right: hand(-0.42) },
     idle: 0,
     blinkIn: 2,
     blink: 0,
@@ -154,18 +165,32 @@ export function Bit({ stage }: { stage: Stage }) {
     const keys = stage.keyboard.read();
     const aheadX = Math.sin(view.yaw);
     const aheadZ = Math.cos(view.yaw);
+    const driven = keys.forward !== 0 || keys.right !== 0;
+    if (driven) stage.errand = null;
+    const { errand } = stage;
+    const way = errand && follow(errand.route, m);
     const input = {
-      x: aheadX * keys.forward - aheadZ * keys.right,
-      z: aheadZ * keys.forward + aheadX * keys.right,
+      x: way ? way.x : aheadX * keys.forward - aheadZ * keys.right,
+      z: way ? way.z : aheadZ * keys.forward + aheadX * keys.right,
       jog: keys.jog,
       hop: keys.hop,
     };
     const wasGrounded = m.grounded;
     stepMotion(m, input, dt);
     const speedBefore = Math.hypot(m.vx, m.vz);
-    pushOut(m, RADIUS, stage.boxes);
+    pushOut(m, BODY_RADIUS, stage.boxes);
     const speed = Math.hypot(m.vx, m.vz);
-    const busy = keys.forward !== 0 || keys.right !== 0 || !m.grounded || pointer.reaching;
+
+    s.stuck = way && speed < 0.1 ? s.stuck + dt : 0;
+    if (s.stuck > 0.7) errand!.route.length = 0;
+    if (errand && !way) {
+      s.touching += dt;
+      if (!errand.touch || (s.touching > TOUCH_TIME && !pointer.held)) stage.errand = null;
+    } else {
+      s.touching = 0;
+    }
+    const reaching = Boolean(errand?.touch && !way && stage.errand);
+    const busy = driven || !m.grounded || errand !== null;
 
     if (wasGrounded && !m.grounded) sounds.hop();
     if (speedBefore - speed > 2) {
@@ -183,18 +208,20 @@ export function Bit({ stage }: { stage: Stage }) {
 
     // --- reach ---
     const point = scratch.local.copy(pointer.target);
-    if (pointer.reaching && speed < 0.3) {
+    if (reaching) point.copy(errand!.touch!);
+    if (reaching && speed < 0.3) {
       const off = angleDelta(m.yaw, Math.atan2(point.x - m.x, point.z - m.z));
       if (Math.abs(off) > 0.35) m.yaw = angleDelta(0, m.yaw + off * (1 - Math.exp(-6 * dt)));
     }
+    const pointAt = angleDelta(m.yaw, Math.atan2(point.x - m.x, point.z - m.z));
 
     // --- feet ---
     stepGait(s.gait, m, dt);
     for (const side of s.gait.landed) {
       const foot = s.gait[side];
       const landing = !wasGrounded && m.grounded;
-      if (!landing) sounds.step(clamp(speed / 3.4, 0.15, 1));
-      if (landing || speed > 2.4) puff(foot.x, foot.z, landing ? 0.05 : 0.032, landing ? 5 : 2);
+      if (!landing) sounds.step(clamp(speed / JOG_SPEED, 0.15, 1));
+      if (landing || speed > 2.2) puff(foot.x, foot.z, landing ? 0.05 : 0.032, landing ? 5 : 2);
     }
     if (!wasGrounded && m.grounded) {
       sounds.thump();
@@ -222,36 +249,55 @@ export function Bit({ stage }: { stage: Stage }) {
       const swing = s.gait.swing[side];
       return s.gait[side].planted || !m.grounded ? lift : lift + Math.sin(Math.PI * swing.t) - 0.5;
     }, 0);
-    const low = pointer.reaching ? clamp(0.5 - point.y, 0, 0.5) : 0;
-    stepSpring(s.bob, stride * 0.02 * Math.min(speed, 2.2), 30, 0.5, dt);
-    stepSpring(s.sink, stance.sink + low * 0.14, 16, 0.75, dt);
-    stepSpring(s.lean, stance.pitch + low * 0.5, 15, 0.5, dt);
-    stepSpring(s.roll, stance.roll + clamp(-m.yawRate * speed * 0.013, -0.24, 0.24), 13, 0.5, dt);
-    stepSpring(s.twist, stance.twist, 18, 0.6, dt);
-    const breath = Math.sin(frame.clock.elapsedTime * 2.1) * 0.004;
+    const low = reaching ? clamp(0.85 - point.y, 0, 0.85) : 0;
+    const now = frame.clock.elapsedTime;
+    // Weight goes over the standing foot: from side to side in a walk, slowly to and fro at rest.
+    const standing = Number(s.gait.left.planted) - Number(s.gait.right.planted);
+    const shift = speed > 0.25 ? standing * 0.022 : Math.sin(now * 0.7) * 0.018;
+    stepSpring(s.sway, shift, 9, 0.9, dt);
+    stepSpring(s.bob, stride * 0.022 * Math.min(speed, 2.2), 22, 0.75, dt);
+    stepSpring(s.sink, stance.sink + low * 0.42, 11, 0.85, dt);
+    stepSpring(s.lean, stance.pitch + low * 0.75, 10, 0.75, dt);
+    stepSpring(s.roll, stance.roll + clamp(-m.yawRate * speed * 0.012, -0.16, 0.16) - s.sway.x * 0.9, 10, 0.8, dt);
+    stepSpring(s.twist, stance.twist, 13, 0.8, dt);
+    const breath = Math.sin(now * 2.1) * 0.004;
 
     const { body } = bit;
-    body.position.set(m.x, WAIST + m.y + clamp(s.bob.x, -0.09, 0.07) - s.sink.x + breath, m.z);
+    body.position.set(
+      m.x + cos * s.sway.x,
+      WAIST + m.y + clamp(s.bob.x, -0.12, 0.07) - s.sink.x + breath,
+      m.z - sin * s.sway.x,
+    );
     body.quaternion.setFromEuler(scratch.euler.set(s.lean.x, m.yaw + s.twist.x, s.roll.x, 'YXZ'));
 
-    bit.handle.rotation.x = clamp(stepSpring(s.handle, stance.handle - m.vy * 0.12, 17, 0.32, dt), -1.1, 1.1);
-    const rattle = speed > 2 ? Math.abs(Math.sin(frame.clock.elapsedTime * 26)) * 0.012 : 0;
+    // --- head ---
+    // The face is how Bit talks, so the head keeps turning to the player, or to the job in hand.
+    const { camera } = frame;
+    const viewer = angleDelta(m.yaw + s.twist.x, Math.atan2(camera.position.x - m.x, camera.position.z - m.z));
+    if (Math.abs(viewer) < 2.5) s.headSide = Math.sign(viewer) || 1;
+    const watch = Math.abs(viewer) < 2.5 ? clamp(viewer, -HEAD_TURN, HEAD_TURN) : s.headSide * HEAD_TURN;
+    stepSpring(s.headYaw, reaching ? clamp(pointAt, -0.8, 0.8) * 0.6 + watch * 0.4 : watch + stance.glance, 8, 0.9, dt);
+    stepSpring(s.nod, stance.nod + low * 0.35 - s.lean.x * Math.cos(s.headYaw.x) * 0.8 - 0.06, 11, 0.7, dt);
+    bit.head.quaternion.setFromEuler(scratch.euler.set(s.nod.x, s.headYaw.x, -s.roll.x * 0.6, 'YXZ'));
+
+    bit.handle.rotation.x = clamp(stepSpring(s.handle, stance.handle - m.vy * 0.1, 15, 0.4, dt), -1.1, 0.9);
+    const rattle = speed > 2 ? Math.abs(Math.sin(now * 26)) * 0.012 : 0;
     stepSpring(s.drawer, stage.drawerOpen ? DRAWER_OUT : rattle, stage.drawerOpen ? 17 : 24, 0.55, dt);
     bit.drawer.position.z = bit.drawerHome + clamp(s.drawer.x, 0, 0.2);
     body.updateMatrixWorld(true);
 
     // --- arms ---
     body.worldToLocal(point);
-    const reacher: Side | null = pointer.reaching ? (point.x >= 0 ? 'left' : 'right') : null;
+    const reacher: Side | null = reaching ? (point.x >= 0 ? 'left' : 'right') : null;
     stepSpring(s.curl, stance.curl, 18, 0.8, dt);
     const { sizes } = bit;
     for (const side of SIDES) {
       const arm = bit[side];
       const sign = side === 'left' ? 1 : -1;
-      const reaching = side === reacher;
+      const busyArm = side === reacher;
       let goal: Point = stance[side];
-      if (!m.grounded) goal = [goal[0] + sign * 0.08, goal[1] + 0.3, goal[2]];
-      if (reaching) {
+      if (!m.grounded) goal = [goal[0] + sign * 0.1, goal[1] + 0.4, goal[2]];
+      if (busyArm) {
         const from = arm.shoulder.position;
         const gap = Math.max(point.distanceTo(from), 0.001);
         const keep = Math.max(gap - PALM, 0.12) / gap;
@@ -262,8 +308,8 @@ export function Bit({ stage }: { stage: Stage }) {
         ];
       }
       const springs = s.hands[side];
-      const quick = reaching ? 24 : 19;
-      const firm = reaching ? 0.85 : 0.58;
+      const quick = busyArm ? 13 : 12;
+      const firm = busyArm ? 0.95 : 0.72;
       const target = scratch.target.set(
         stepSpring(springs[0], goal[0], quick, firm, dt),
         stepSpring(springs[1], goal[1], quick, firm, dt),
@@ -280,7 +326,7 @@ export function Bit({ stage }: { stage: Stage }) {
       arm.hand.position.set(limb.end.x, limb.end.y, limb.end.z);
       arm.hand.quaternion.copy(arm.foreArm.quaternion);
 
-      const curl = -sign * (reaching ? 0.15 : s.curl.x);
+      const curl = -sign * (busyArm ? 0.15 : s.curl.x);
       for (const { part, rest } of arm.fingers) {
         part.quaternion.copy(scratch.curl.setFromAxisAngle(scratch.axis, curl)).multiply(rest);
       }
@@ -291,7 +337,7 @@ export function Bit({ stage }: { stage: Stage }) {
       const leg = bit[side];
       const foot = s.gait[side];
       const { boot } = leg;
-      const toeRoom = Math.max(Math.sin(foot.pitch), 0) * 0.13 + Math.max(-Math.sin(foot.pitch), 0) * 0.08;
+      const toeRoom = Math.max(Math.sin(foot.pitch), 0) * 0.15 + Math.max(-Math.sin(foot.pitch), 0) * 0.09;
       boot.position.set(foot.x, foot.y + toeRoom, foot.z);
       boot.rotation.set(foot.pitch, foot.yaw + (side === 'left' ? 0.1 : -0.1), 0, 'YXZ');
       boot.updateMatrix();
@@ -307,8 +353,8 @@ export function Bit({ stage }: { stage: Stage }) {
     s.blinkIn -= dt;
     if (s.blinkIn < 0) s.blinkIn = Math.random() < 0.2 ? 0.25 : 1.8 + Math.random() * 3;
     s.blink = s.blinkIn < 0.13 ? 1 : 0;
-    const lookX = clamp(point.x * 0.8, -1, 1);
-    const lookY = clamp((0.45 - point.y) * 1.2, -1, 1);
+    const lookX = clamp((pointAt - s.headYaw.x) * 0.9, -1, 1);
+    const lookY = clamp((0.6 - point.y) * 0.8, -1, 1);
     const face = [mood, s.blink, Math.round(lookX * 2), Math.round(lookY)].join();
     if (face !== s.lastFace) {
       s.lastFace = face;

@@ -9,8 +9,10 @@ export interface View {
   pitch: number;
 }
 
-const HEIGHT = 0.62;
-const DRIFT = 0.9;
+/** The open side of the room, a little to the right of the middle. */
+export const HOME_YAW = Math.PI + 0.26;
+const SWING = 0.75;
+const HEIGHT = 0.98;
 
 interface Props {
   motion: Motion;
@@ -30,21 +32,15 @@ export function FollowCamera({ motion, view, title }: Props) {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
     canvas.addEventListener('pointermove', (e) => {
       if (!(e.buttons & 2)) return;
-      view.yaw = angleDelta(0, view.yaw - e.movementX * 0.005);
-      view.pitch = Math.min(1.1, Math.max(0.02, view.pitch + e.movementY * 0.004));
+      const turned = angleDelta(HOME_YAW, view.yaw - e.movementX * 0.004);
+      view.yaw = HOME_YAW + Math.min(SWING, Math.max(-SWING, turned));
+      view.pitch = Math.min(0.9, Math.max(0.05, view.pitch + e.movementY * 0.003));
     }, { signal });
     return () => listeners.abort();
   }, [canvas, view]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1);
-    const speed = Math.hypot(motion.vx, motion.vz);
-    if (speed > 0.3) {
-      // Swing round behind Bit, but not while Bit runs straight at the camera.
-      const off = angleDelta(view.yaw, Math.atan2(motion.vx, motion.vz));
-      view.yaw = angleDelta(0, view.yaw + Math.sin(off) * DRIFT * Math.min(speed / 1.6, 1.4) * dt);
-    }
-
     const { width, height } = state.size;
     const portrait = width < height;
     aside.current += ((title ? 1 : 0) - aside.current) * (1 - Math.exp(-5 * dt));
@@ -52,18 +48,19 @@ export function FollowCamera({ motion, view, title }: Props) {
     camera.setViewOffset(
       width,
       height,
-      portrait ? 0 : -0.16 * width * shift,
+      portrait ? 0 : -0.2 * width * shift,
       (portrait ? 0.14 : 0.03) * height * shift,
       width,
       height,
     );
-    const distance = (portrait ? 5.6 : 3.9) + speed * 0.16;
+    const distance = portrait ? 7.4 : 5.3;
     const flat = Math.cos(view.pitch) * distance;
+    // The camera goes along with Bit but never turns by itself, so left on the keys stays left on screen.
     const wantX = motion.x - Math.sin(view.yaw) * flat;
     const wantY = HEIGHT + Math.sin(view.pitch) * distance;
     const wantZ = motion.z - Math.cos(view.yaw) * flat;
     const first = camera.userData.placed !== true;
-    const ease = first ? 1 : 1 - Math.exp(-9 * dt);
+    const ease = first ? 1 : 1 - Math.exp(-5 * dt);
     camera.userData.placed = true;
     camera.position.x += (wantX - camera.position.x) * ease;
     camera.position.y += (wantY - camera.position.y) * ease;

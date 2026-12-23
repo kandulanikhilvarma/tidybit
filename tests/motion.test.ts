@@ -22,34 +22,34 @@ const speedOf = (m: { vx: number; vz: number }) => Math.hypot(m.vx, m.vz);
 
 describe('walking', () => {
   it('settles at walk and jog speed', () => {
-    expect(WALK_SPEED).toBe(1.6);
-    expect(JOG_SPEED).toBe(3.4);
-    expect(speedOf(run(forward, 2))).toBeCloseTo(1.6, 2);
-    expect(speedOf(run({ ...forward, jog: true }, 2))).toBeCloseTo(3.4, 2);
+    expect(WALK_SPEED).toBe(1.5);
+    expect(JOG_SPEED).toBe(3);
+    expect(speedOf(run(forward, 2))).toBeCloseTo(1.5, 2);
+    expect(speedOf(run({ ...forward, jog: true }, 2))).toBeCloseTo(3, 2);
   });
 
   it('responds quickly: 90% of walk speed inside a quarter second', () => {
-    expect(speedOf(run(forward, 0.25))).toBeGreaterThan(1.6 * 0.9);
+    expect(speedOf(run(forward, 0.25))).toBeGreaterThan(1.5 * 0.9);
   });
 
-  it('comes to a full stop from a jog inside 0.3 s', () => {
+  it('comes to a full stop from a jog inside 0.4 s', () => {
     const m = run({ ...forward, jog: true }, 2);
-    expect(speedOf(run(still, 0.3, m))).toBe(0);
+    expect(speedOf(run(still, 0.4, m))).toBe(0);
   });
 
   it('is no faster on the diagonal', () => {
-    expect(speedOf(run({ ...still, x: 1, z: 1 }, 2))).toBeCloseTo(1.6, 2);
+    expect(speedOf(run({ ...still, x: 1, z: 1 }, 2))).toBeCloseTo(1.5, 2);
   });
 
   it('keeps a half-pushed stick at half speed', () => {
-    expect(speedOf(run({ ...still, z: 0.5 }, 2))).toBeCloseTo(0.8, 2);
+    expect(speedOf(run({ ...still, z: 0.5 }, 2))).toBeCloseTo(0.75, 2);
   });
 
   it('never leaps after a stalled frame', () => {
     const m = run({ ...forward, jog: true }, 2);
     const before = m.z;
     stepMotion(m, { ...forward, jog: true }, 0.5);
-    expect(m.z - before).toBeLessThanOrEqual(3.4 * 0.1 + 1e-6);
+    expect(m.z - before).toBeLessThanOrEqual(3 * 0.1 + 1e-6);
   });
 });
 
@@ -58,6 +58,18 @@ describe('turning', () => {
     const deg = Math.PI / 180;
     expect(angleDelta(179 * deg, -179 * deg)).toBeCloseTo(2 * deg, 6);
     expect(angleDelta(-179 * deg, 179 * deg)).toBeCloseTo(-2 * deg, 6);
+  });
+
+  it('eases into a turn instead of snapping round, and does not swing past', () => {
+    const m = createMotion();
+    stepMotion(m, { ...still, x: 1 }, FRAME);
+    expect(m.yaw).toBeLessThan(0.08);
+    let furthest = 0;
+    for (let i = 0; i < 60; i++) {
+      stepMotion(m, { ...still, x: 1 }, FRAME);
+      furthest = Math.max(furthest, m.yaw);
+    }
+    expect(furthest).toBeLessThan(Math.PI / 2 + 0.03);
   });
 
   it('faces where it is going', () => {

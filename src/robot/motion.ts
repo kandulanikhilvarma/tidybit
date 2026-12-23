@@ -1,13 +1,16 @@
-export const WALK_SPEED = 1.6;
-export const JOG_SPEED = 3.4;
+export const WALK_SPEED = 1.5;
+export const JOG_SPEED = 3;
+/** How close the middle of Bit gets to a wall. */
+export const BODY_RADIUS = 0.32;
 
-const SPEED_UP = 12;
-const SLOW_DOWN = 16;
+const SPEED_UP = 10;
+const SLOW_DOWN = 12;
 const STANDSTILL = 0.05;
-const TURN_RATE = 14;
-const MAX_TURN = 13;
-const HOP_SPEED = 2.5;
-const GRAVITY = 11;
+/** Turning is a spring with no overshoot, so a turn eases in as well as out. */
+const TURN_PULL = 15;
+const MAX_TURN = 8;
+const HOP_SPEED = 2.7;
+const GRAVITY = 10;
 const LONGEST_FRAME = 0.1;
 const SUBSTEP = 1 / 120;
 
@@ -96,7 +99,8 @@ function slice(m: Motion, input: MoveInput, h: number): void {
   m.z += m.vz * h;
 
   const turn = moving ? angleDelta(m.yaw, Math.atan2(wantX, wantZ)) : 0;
-  m.yawRate = clamp((turn * (1 - Math.exp(-TURN_RATE * h))) / h, -MAX_TURN, MAX_TURN);
+  m.yawRate += (TURN_PULL * TURN_PULL * turn - 2 * TURN_PULL * m.yawRate) * h;
+  m.yawRate = clamp(m.yawRate, -MAX_TURN, MAX_TURN);
   m.yaw = angleDelta(0, m.yaw + m.yawRate * h);
 
   if (!m.grounded) {

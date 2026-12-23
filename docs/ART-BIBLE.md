@@ -2,14 +2,17 @@
 
 ## Bit
 
-A portable radio from the 1970s that grew arms and legs.
+A 1970s portable radio that grew up tall: almost 1.9 m to the top of the head, and nearly half of that is leg.
 
 ![Bit from the front and side](../art/concepts/bit-three-quarter.png)
 
-- The body is one rounded box in persimmon enamel. Everything else is smaller and quieter than the body.
-- The face is a dark screen of 24 by 10 round dots, set high. Eyes are solid shapes. No pupils, no colour.
-- A carry handle on top, a wooden drawer in the belly, a speaker and a wind-up cable on the back.
-- Arms and legs are tubes that stretch when Bit reaches too far. Boots are big, round and cobalt.
+- The body is a slim rounded box in persimmon enamel. Long cream legs, cobalt wellington boots and rubber
+  gloves: dressed for the washing-up.
+- The face is a dark screen of 24 by 10 round dots that wraps round the front of the head. Eyes are solid
+  shapes. No pupils, no colour.
+- The head turns to the player most of the time. If the face is hidden, something is wrong.
+- A carry handle on the head, a wooden drawer in the belly, a speaker, and a wound-up cable on the back.
+- Joints are dark with steel caps. Arms stretch on steel tubes when Bit reaches far.
 - Bit never talks. Feeling comes from the eyes, the arms, the lean of the body and short sounds.
 
 ## Colours

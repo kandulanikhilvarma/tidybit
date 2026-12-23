@@ -1,8 +1,9 @@
 import { Environment, Grid, Lightformer, RoundedBox } from '@react-three/drei';
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useRef } from 'react';
 import type { DirectionalLight } from 'three';
 import type { Stage } from '../app/stage';
+import { usePointing } from '../input/pointing';
 import type { Box } from '../robot/motion';
 import { Puffs } from './Puffs';
 
@@ -34,14 +35,7 @@ const SUN = [-2.2, 4.4, 3] as const;
 export function Workbench({ stage }: { stage: Stage }) {
   const sun = useRef<DirectionalLight>(null);
 
-  useEffect(() => {
-    const listeners = new AbortController();
-    const drop = () => { stage.pointer.reaching = false; };
-    window.addEventListener('pointerup', drop, { signal: listeners.signal });
-    window.addEventListener('pointercancel', drop, { signal: listeners.signal });
-    window.addEventListener('blur', drop, { signal: listeners.signal });
-    return () => listeners.abort();
-  }, [stage]);
+  const { floor, thing } = usePointing(stage);
 
   // The shadow area is small and follows Bit, which keeps its edge sharp.
   useFrame(() => {
@@ -52,16 +46,6 @@ export function Workbench({ stage }: { stage: Stage }) {
     light.target.position.set(x, 0, z);
     light.target.updateMatrixWorld();
   });
-
-  const point = (event: ThreeEvent<PointerEvent>) => {
-    event.stopPropagation();
-    stage.pointer.target.copy(event.point);
-  };
-  const press = (event: ThreeEvent<PointerEvent>) => {
-    if (event.button !== 0) return;
-    point(event);
-    stage.pointer.reaching = true;
-  };
 
   return (
     <>
@@ -92,11 +76,11 @@ export function Workbench({ stage }: { stage: Stage }) {
         <Lightformer form="rect" intensity={1.6} color="#FFFFFF" position={[0, 6, 0]} scale={[5, 5, 1]} />
       </Environment>
 
-      <group onPointerMove={point} onPointerDown={press}>
-        <mesh rotation-x={-Math.PI / 2} receiveShadow>
-          <planeGeometry args={[60, 60]} />
-          <meshStandardMaterial color="#E4D6BC" roughness={0.85} />
-        </mesh>
+      <mesh rotation-x={-Math.PI / 2} receiveShadow {...floor}>
+        <planeGeometry args={[60, 60]} />
+        <meshStandardMaterial color="#E4D6BC" roughness={0.85} />
+      </mesh>
+      <group {...thing}>
         {BLOCKS.map(({ x, z, w, h, d, colour }) => (
           <RoundedBox
             key={`${x},${z}`}
