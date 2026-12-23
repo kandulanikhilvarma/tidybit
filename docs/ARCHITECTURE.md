@@ -23,6 +23,8 @@ flowchart LR
   Bit --> puffs[world/Puffs]
   Bit --> grime[world/Grime]
   grime --> dirt[world/dirt]
+  grime --> chore[game/chore]
+  chore --> note[ui/ChoreNote]
 ```
 
 1. `keyboard` turns held keys into a direction. It lets go of everything when the window loses focus.
@@ -47,7 +49,9 @@ flowchart LR
 | `src/robot` | Bit |
 | `src/input`, `src/camera`, `src/audio` | Keys and clicks, camera, sounds made in code |
 | `src/world` | The place Bit stands in |
-| `src/ui` | Wordmark |
+| `src/game` | Rules every chore shares: when it is over, which stars it earned |
+| `src/chores` | One folder per chore, with its own goals |
+| `src/ui` | Wordmark and chore note |
 | `art/blender` | Scripts that build the models |
 | `art/concepts` | Pictures of the models |
 | `public/assets` | Files the game downloads |
@@ -111,6 +115,28 @@ At 75% the remaining grime starts to glow. At 95% the rest goes by itself.
 
 `worktop.ts` lists what stands on the worktops by hand. Move something in `kitchen.py` and that list needs the same change.
 
+## Chores and stars
+
+A chore is a plain object: a name, a fresh `start()` state, a test for when it is `over`, and one goal for each
+star. `createRun` in `game/chore.ts` plays it. The chore's code writes what happened into `run.work` and calls
+`run.check()`, which hands back any star just earned. Nothing in `src/game` or a `rules.ts` file knows about 3D,
+sound or the page.
+
+| Star | Means | On the worktops |
+| --- | --- | --- |
+| Done | The job is finished. Always given | 75% clean |
+| Neat | It meets the standard in the game plan | 95% clean |
+| Flourish | It was done with style | 10 wipes or fewer. One press is one wipe, if it took something off |
+
+- Stars come in order, so a sloppy job gets no flourish however quick it was.
+- Flourish is decided only when the chore is over, because style can still slip before then.
+- Stars are never taken away, and no rule can fail a chore.
+- Turning stars off hides the goals and the bells. The chore plays the same, and the stars are still counted, so
+  turning them back on shows what was earned.
+
+To add a chore, make `src/chores/<name>/rules.ts` with a `Chore` in it, create a run for it on the `Stage`, and
+test the rules in `tests`. `ChoreNote` shows the worktops only for now.
+
 ## Limits
 
 | | Limit |
@@ -129,4 +155,5 @@ floor, measured between them, averaged 60.1, so the kitchen is just short of the
 170,341 triangles in 62 draw calls.
 
 Wiping was measured the same day in Chrome without a window, so compare it only with its own idle runs. Four runs of
-7 seconds of fast strokes averaged 50.9 to 59.7 frames a second, against 58.5 to 60.1 standing idle.
+7 seconds of fast strokes averaged 50.9 to 59.7 frames a second, against 58.5 to 60.1 standing idle. Three later runs
+with the chore note on screen averaged 58.0 to 60.1 wiping and 60.1 to 60.2 idle.

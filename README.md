@@ -9,11 +9,13 @@ A cozy game about a tall house robot and a lot of mess.
 You drive Bit around a home and do the chores: dishes, laundry, watering, and looking after the people
 who live there. It runs in the browser.
 
-**Where it is now:** Bit walks around the kitchen and wipes breakfast off the worktops. Goals and stars for
-chores come next.
+**Where it is now:** Bit walks around the kitchen and wipes breakfast off the worktops, for up to three stars.
+Washing up and making breakfast come next.
 The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 
 ![Bit wiping flour and jam off the worktop](art/concepts/wiping.png)
+
+![Bit cheering at a clean worktop, with three stars on the chore note](art/concepts/stars.png)
 
 ![The kitchen: sage cupboards, a cobalt stove, a cream fridge and a round table](art/concepts/kitchen.png)
 
@@ -31,6 +33,7 @@ The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 | Right drag | Look around |
 | E | Belly drawer |
 | 1 to 8 | Moods |
+| T | Stars on or off |
 | M | Sound on or off |
 
 ## Run it
@@ -45,7 +48,7 @@ pnpm dev
 | Command | Does |
 | --- | --- |
 | `pnpm build` | Checks types and builds into `dist` |
-| `pnpm test` | Tests the movement rules |
+| `pnpm test` | Tests the movement, wiping and star rules |
 | `pnpm play` | Plays the built game in Chrome (run `pnpm build` first) |
 
 To rebuild the models, install Blender 5.3 and follow the notes at the top of

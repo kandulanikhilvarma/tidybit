@@ -6,9 +6,10 @@ import { FollowCamera } from '../camera/FollowCamera';
 import { SmoothEdges } from '../camera/SmoothEdges';
 import { Bit } from '../robot/Bit';
 import { MOODS, type Mood } from '../robot/face';
+import { ChoreNote } from '../ui/ChoreNote';
 import { Wordmark } from '../ui/Wordmark';
 import { Kitchen } from '../world/Kitchen';
-import { usePanel, useProgress, type Stage } from './stage';
+import { usePanel, type Stage } from './stage';
 
 const MOOD_NAMES: Record<Mood, string> = {
   curious: 'Curious',
@@ -21,14 +22,8 @@ const MOOD_NAMES: Record<Mood, string> = {
   lowBattery: 'Low battery',
 };
 
-/** On its own so a wipe redraws two words and not the whole page. */
-function CleanCount() {
-  const clean = useProgress((progress) => progress.clean);
-  return <span className="clean">{clean}% clean</span>;
-}
-
 export function App({ stage }: { stage: Stage }) {
-  const { awake, mood, drawerOpen, muted } = usePanel();
+  const { awake, mood, drawerOpen, muted, stars } = usePanel();
   const [sharpness, setSharpness] = useState(() => Math.min(window.devicePixelRatio, 1.5));
 
   return (
@@ -60,10 +55,12 @@ export function App({ stage }: { stage: Stage }) {
         <p className="keys"><b>Jog</b> <kbd>Shift</kbd> <b>Hop</b> <kbd>Space</kbd></p>
         <p className="keys"><b>Go</b> click <b>Wipe</b> hold and drag <b>Look</b> right drag</p>
         <p className="switches">
-          <CleanCount />
           <button type="button" onClick={stage.newMess}>New mess <kbd>R</kbd></button>
           <button type="button" aria-pressed={drawerOpen} onClick={stage.toggleDrawer}>
             Drawer <kbd>E</kbd>
+          </button>
+          <button type="button" aria-pressed={stars} onClick={stage.toggleStars}>
+            {stars ? 'Stars on' : 'Stars off'} <kbd>T</kbd>
           </button>
           <button type="button" aria-pressed={!muted} onClick={stage.toggleMute}>
             {muted ? 'Sound off' : 'Sound on'} <kbd>M</kbd>
@@ -78,6 +75,8 @@ export function App({ stage }: { stage: Stage }) {
           <button type="button" className="start" onClick={stage.wake}>Wake Bit</button>
         </div>
       </main>
+
+      <ChoreNote stage={stage} />
 
       <nav className="moods" aria-label="Bit's mood" inert={!awake}>
         {MOODS.map((name, i) => (

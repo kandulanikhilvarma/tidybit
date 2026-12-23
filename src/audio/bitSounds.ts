@@ -30,6 +30,8 @@ export interface BitSounds {
   hum(speed: number): void;
   /** Cloth on wood follows hand speed, and gets squeakier as the worktop gets cleaner. */
   wipe(speed: number, clean: number): void;
+  /** One bell for each star after `from` up to `to`, each higher than the last. */
+  stars(from: number, to: number, delay: number): void;
   toggleMute(): boolean;
   /** Resolves once the browser lets sound play. Needs a click or key press. */
   wake(): Promise<void>;
@@ -149,6 +151,15 @@ export function createBitSounds(): BitSounds {
       clothTone.frequency.setTargetAtTime(700 + rub * 900 + clean * 500, now, 0.04);
       squeakGain.gain.setTargetAtTime(rub * rub * clean * clean * 0.1, now, 0.03);
       squeak.frequency.setTargetAtTime(1050 + rub * 700 + Math.sin(now * 31) * 60, now, 0.03);
+    },
+    stars(from, to, delay) {
+      if (!awake()) return;
+      for (let star = from; star < to; star++) {
+        const at = ctx.currentTime + delay + (star - from) * 0.24;
+        const pitch = note(3 + star * 2);
+        tone('sine', pitch, pitch, 1.1, 0.2, at);
+        tone('sine', pitch * 2.76, pitch * 2.76, 0.35, 0.05, at);
+      }
     },
     toggleMute() {
       muted = !muted;

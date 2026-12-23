@@ -194,15 +194,62 @@ test('scrubs a stain on one click', async ({ page }) => {
   await expect.poll(async () => page.evaluate(() => window.stage.errand)).toBeNull();
 });
 
-test('finishes at 95 percent and gets dirty again on request', async ({ page }) => {
-  await page.evaluate(() => {
+/** Cleans row by row until at least this much is gone, without Bit. */
+const cleanTo = (page: Page, enough: number) =>
+  page.evaluate((enough) => {
     const { dirt } = window.stage;
-    for (let row = 0; dirt.cleanFraction() < 0.95; row = (row + 1) % 9) dirt.wipe(-2.3, -2.12 + row * 0.06, 3, -2.12 + row * 0.06, 0.08);
+    for (let i = 0; dirt.cleanFraction() < enough; i++) {
+      const x = -2.2 + (i % 26) * 0.2;
+      const z = -2.12 + (Math.floor(i / 26) % 9) * 0.06;
+      dirt.wipe(x, z, x + 0.2, z, 0.08);
+    }
+  }, enough);
+
+test('gives the first star at 75 percent and lets the player go on', async ({ page }) => {
+  await cleanTo(page, 0.75);
+  await page.mouse.click(...await onScreen(page, -0.36, -1.76));
+  const note = page.getByRole('complementary', { name: 'Chore' });
+  await expect(note).toBeVisible();
+  await expect(note.getByRole('img', { name: 'Earned' })).toHaveCount(1);
+  expect(await page.evaluate(() => window.stage.counters.over)).toBe(false);
+});
+
+test('counts a press as one wipe, and only when grime comes off', async ({ page }) => {
+  const wipes = () => page.evaluate(() => window.stage.counters.work.wipes);
+  await page.mouse.move(...await onScreen(page, -0.3, -1.85));
+  await page.mouse.down();
+  await page.waitForTimeout(1500);
+  for (let i = 0; i <= 20; i++) await page.mouse.move(...await onScreen(page, -0.3 + i * 0.02, -1.85));
+  expect(await wipes()).toBe(1);
+  await page.mouse.up();
+  // A second press on a patch with nothing left on it.
+  await page.evaluate(() => {
+    for (let z = -2.1; z < -1.65; z += 0.03) for (let pass = 0; pass < 3; pass++) window.stage.dirt.wipe(-0.5, z, 0.4, z, 0.08);
   });
-  await expect(page.getByText('100% clean')).toBeVisible();
+  await page.mouse.down();
+  for (let i = 15; i >= 8; i--) await page.mouse.move(...await onScreen(page, -0.3 + i * 0.02, -1.85));
+  await page.mouse.up();
+  expect(await wipes()).toBe(1);
+});
+
+test('hides stars and goals when they are switched off', async ({ page }) => {
+  await page.keyboard.press('KeyT');
+  await expect(page.getByRole('button', { name: 'Stars off' })).toBeVisible();
+  await cleanTo(page, 0.95);
+  const note = page.getByRole('complementary', { name: 'Chore' });
+  await expect(note.getByText('All clean')).toBeVisible();
+  await expect(note.getByRole('img')).toHaveCount(0);
+});
+
+test('finishes at 95 percent and gets dirty again on request', async ({ page }) => {
+  await cleanTo(page, 0.95);
+  const note = page.getByRole('complementary', { name: 'Chore' });
+  await expect(note.getByText('All clean')).toBeVisible();
+  await expect(note.getByRole('img', { name: 'Earned' })).toHaveCount(3);
   expect(await page.evaluate(() => window.stage.dirt.left.every((v) => v === 0))).toBe(true);
   await page.keyboard.press('KeyR');
-  await expect(page.getByText('0% clean', { exact: true })).toBeVisible();
+  expect(await clean(page)).toBe(0);
+  expect(await page.evaluate(() => [window.stage.counters.stars, window.stage.counters.over])).toEqual([0, false]);
 });
 
 test('shows every mood and opens the drawer', async ({ page }) => {

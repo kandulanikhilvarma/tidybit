@@ -2,6 +2,8 @@ import { Vector3, type Camera, type Scene, type WebGLRenderer } from 'three';
 import { create } from 'zustand';
 import { createBitSounds, type BitSounds } from '../audio/bitSounds';
 import { HOME_YAW, type View } from '../camera/FollowCamera';
+import { COUNTERS, type CounterWork } from '../chores/counters/rules';
+import { createRun, type Run } from '../game/chore';
 import { createKeyboard, type Keyboard } from '../input/keyboard';
 import { MOODS, type Mood } from '../robot/face';
 import { BODY_RADIUS, createMotion, type Box, type Motion } from '../robot/motion';
@@ -15,6 +17,8 @@ interface Panel {
   mood: Mood;
   drawerOpen: boolean;
   muted: boolean;
+  /** Stars and their goals are for those who want them. */
+  stars: boolean;
 }
 
 /** The few things the page shows. Everything that changes per frame lives on the stage instead. */
@@ -23,10 +27,16 @@ export const usePanel = create<Panel>(() => ({
   mood: 'curious',
   drawerOpen: false,
   muted: false,
+  stars: true,
 }));
 
-/** Kept apart from the panel because it changes many times a second during a wipe. */
-export const useProgress = create<{ clean: number }>(() => ({ clean: 0 }));
+/** How the job at the counter is going. Kept apart from the panel because it changes many times during a wipe. */
+export const useProgress = create<{ open: boolean; percent: number; wipes: number; stars: number }>(() => ({
+  open: false,
+  percent: 0,
+  wipes: 0,
+  stars: 0,
+}));
 
 export interface Errand {
   route: Spot[];
@@ -47,6 +57,7 @@ export interface Stage {
   /** Somewhere the player sent Bit. Driving with the keys cancels it. */
   errand: Errand | null;
   readonly dirt: Dirt;
+  readonly counters: Run<CounterWork>;
   /** Where the cloth is. Bit's hand moves it. */
   readonly cloth: { x: number; y: number; z: number; held: boolean; down: boolean };
   /** Something just happened that Bit should show on its face. Bit clears it. */
@@ -63,6 +74,7 @@ export interface Stage {
   setMood(mood: Mood): void;
   toggleDrawer(): void;
   toggleMute(): void;
+  toggleStars(): void;
 }
 
 /** Close enough to touch something without taking a step. */
@@ -80,6 +92,7 @@ export function createStage(boxes: readonly Box[]): Stage {
     pointer: { target: new Vector3(0, 1.4, 6), held: false },
     errand: null,
     dirt: createDirt(),
+    counters: createRun(COUNTERS),
     cloth: { x: 0, y: 0, z: 0, held: false, down: false },
     react: null,
     get mood() {
@@ -117,6 +130,7 @@ export function createStage(boxes: readonly Box[]): Stage {
     },
     newMess() {
       stage.dirt.reset();
+      stage.counters.restart();
     },
     setMood(mood) {
       usePanel.setState({ mood });
@@ -130,6 +144,9 @@ export function createStage(boxes: readonly Box[]): Stage {
     toggleMute() {
       usePanel.setState({ muted: sounds.toggleMute() });
     },
+    toggleStars() {
+      usePanel.setState(({ stars }) => ({ stars: !stars }));
+    },
   };
 
   function press(code: string) {
@@ -138,6 +155,7 @@ export function createStage(boxes: readonly Box[]): Stage {
     if (code === 'KeyE') stage.toggleDrawer();
     if (code === 'KeyM') stage.toggleMute();
     if (code === 'KeyR') stage.newMess();
+    if (code === 'KeyT') stage.toggleStars();
     const mood = code.startsWith('Digit') ? MOODS[Number(code.slice(5)) - 1] : undefined;
     if (mood) stage.setMood(mood);
   }

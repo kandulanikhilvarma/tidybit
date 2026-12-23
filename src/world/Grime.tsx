@@ -12,14 +12,15 @@ import {
   type Material,
   type Mesh,
 } from 'three';
-import { useProgress, type Stage } from '../app/stage';
+import { usePanel, useProgress, type Stage } from '../app/stage';
+import { countWipe, MOSTLY } from '../chores/counters/rules';
 import { CELL, VISIBLE, type Dirt } from './dirt';
 import { WORKTOP_HEIGHT } from './worktop';
 
 /** The cloth is round, so what it covers is what it cleans. */
 export const CLOTH_RADIUS = 0.08;
-/** Enough to call it done. The last scraps go by themselves. */
-const DONE = 0.95;
+/** The note stays up this long after the last scrap goes, so there is time to read it. */
+const READ_TIME = 7;
 /** Further than this in one frame means the cloth changed hands, not that it slid. */
 const LONGEST_SLIDE = 0.4;
 
@@ -110,17 +111,18 @@ function createClothShape(): SphereGeometry {
 export function Grime({ stage, paint }: { stage: Stage; paint: GrimePaint }) {
   const mesh = useRef<Mesh>(null);
   const shape = useMemo(createClothShape, []);
-  const s = useMemo(() => ({ x: 0, z: 0, down: false, size: 0, turn: 0, speed: 0, shown: -1, gleam: 9, glow: 0 }), []);
+  const s = useMemo(() => ({ x: 0, z: 0, down: false, size: 0, turn: 0, speed: 0, shown: -1, finished: 99, glow: 0 }), []);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.1);
-    const { cloth, dirt, sounds } = stage;
+    const { cloth, counters, dirt, sounds } = stage;
     const { uniforms } = paint;
 
     const slide = Math.hypot(cloth.x - s.x, cloth.z - s.z);
     const rubbing = cloth.down && s.down && slide < LONGEST_SLIDE;
     if (rubbing) {
-      dirt.wipe(s.x, s.z, cloth.x, cloth.z, CLOTH_RADIUS);
+      const cleaned = dirt.wipe(s.x, s.z, cloth.x, cloth.z, CLOTH_RADIUS);
+      if (cleaned > 0 && stage.errand) countWipe(counters.work, stage.errand);
       const drift = Math.sin(Math.atan2(cloth.x - s.x, cloth.z - s.z) - s.turn);
       s.turn += drift * Math.min(slide * 5, 0.4);
     }
@@ -128,25 +130,38 @@ export function Grime({ stage, paint }: { stage: Stage; paint: GrimePaint }) {
     Object.assign(s, { x: cloth.x, z: cloth.z, down: cloth.down });
 
     const clean = dirt.cleanFraction();
-    if (clean >= DONE && clean < 1) {
+    counters.work.clean = clean;
+    const earned = counters.check();
+    if (counters.over && clean < 1) {
       dirt.clear();
-      s.gleam = 0;
+      s.finished = 0;
       stage.errand = null;
       // A button still held down must not start the next job.
       stage.pointer.held = false;
       stage.react = 'delighted';
     }
+    // Bit cheers first when the job is finished, then the stars ring.
+    if (earned.length > 0 && usePanel.getState().stars) sounds.stars(counters.stars - earned.length, counters.stars, counters.over ? 0.55 : 0);
     sounds.wipe(s.speed, clean);
     if (s.shown !== dirt.version) {
       s.shown = dirt.version;
       paint.left.needsUpdate = true;
+    }
+    s.finished += dt;
+    const news = {
+      open: stage.view.work !== null || (counters.over && s.finished < READ_TIME),
       // Never says 100 while something is still there.
-      useProgress.setState({ clean: Math.floor(dirt.cleanFraction() * 100) });
+      percent: Math.floor(dirt.cleanFraction() * 100),
+      wipes: counters.work.wipes,
+      stars: counters.stars,
+    };
+    const old = useProgress.getState();
+    if (old.open !== news.open || old.percent !== news.percent || old.wipes !== news.wipes || old.stars !== news.stars) {
+      useProgress.setState(news);
     }
 
-    s.gleam += dt;
-    uniforms.gleamAt.value = s.gleam < 2 ? -4 + s.gleam * 4.5 : -99;
-    const wanted = clean > 0.75 && clean < 1 ? 1 : 0;
+    uniforms.gleamAt.value = s.finished < 2 ? -4 + s.finished * 4.5 : -99;
+    const wanted = clean > MOSTLY && clean < 1 ? 1 : 0;
     s.glow += (wanted - s.glow) * (1 - Math.exp(-3 * dt));
     uniforms.grimeGlow.value = s.glow * (0.22 + 0.16 * Math.sin(clock.elapsedTime * 4));
 
