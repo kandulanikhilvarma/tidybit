@@ -11,6 +11,7 @@ flowchart LR
   keyboard[input/keyboard] --> motion[robot/motion]
   pointing[input/pointing] --> route[robot/route]
   route --> motion
+  wiping[robot/wiping] --> motion
   motion --> gait[robot/gait]
   gait --> limbs[robot/limbs]
   pose[robot/pose] --> springs[robot/spring]
@@ -20,6 +21,8 @@ flowchart LR
   motion --> camera[camera/FollowCamera]
   Bit --> sounds[audio/bitSounds]
   Bit --> puffs[world/Puffs]
+  Bit --> grime[world/Grime]
+  grime --> dirt[world/dirt]
 ```
 
 1. `keyboard` turns held keys into a direction. It lets go of everything when the window loses focus.
@@ -86,6 +89,28 @@ time, down to three quarters. The page text stays sharp.
 `src/camera/SmoothEdges.tsx` softens jagged edges after the picture is drawn. The browser's built-in smoothing
 gave slightly cleaner thin lines but cost about 10 ms of a 25 ms frame on built-in graphics.
 
+## Wiping
+
+The mess is a grid of half-centimetre squares over the worktops, 1,036 by 98. Each square has a colour
+and an amount left.
+
+1. Pressing on a worktop gives Bit an errand with `wipe` set. While the button is held, `Bit` puts the cloth
+   under the pointer, and `worktop.ts` keeps it off the toaster, the sink and the stove.
+2. `robot/wiping.ts` picks the hand and the side steps. The cloth stays beside Bit, never in front of it,
+   so its back does not hide the job. Beside the fridge there is no room for that, so Bit works left-handed.
+3. `Grime` tells `dirt.ts` where the cloth really went, which is not always where the pointer is. Each square
+   loses an amount set by how far the cloth slid over it, so slow and fast computers clean the same,
+   and a cloth that lies still cleans nothing.
+4. The amounts go to the graphics card as an image. The worktop's own paint mixes the grime in, so it takes the
+   same light and shadow as the wood and needs no extra drawing.
+
+The camera leans in during a wipe and goes back three seconds later, or at once if Bit walks off. A
+moving camera would slide the cloth along under a still pointer, so the cloth only moves when the pointer does.
+
+At 75% the remaining grime starts to glow. At 95% the rest goes by itself.
+
+`worktop.ts` lists what stands on the worktops by hand. Move something in `kitchen.py` and that list needs the same change.
+
 ## Limits
 
 | | Limit |
@@ -102,3 +127,6 @@ hopping for 8 seconds, with other programs running. Two runs of the kitchen aver
 second at full resolution. 95% of frames took 23.1 ms or less and the slowest took 83 ms. The empty test
 floor, measured between them, averaged 60.1, so the kitchen is just short of the 60 in the game plan. It draws
 170,341 triangles in 62 draw calls.
+
+Wiping was measured the same day in Chrome without a window, so compare it only with its own idle runs. Four runs of
+7 seconds of fast strokes averaged 50.9 to 59.7 frames a second, against 58.5 to 60.1 standing idle.

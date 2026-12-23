@@ -20,6 +20,8 @@ export interface MoveInput {
   z: number;
   jog: boolean;
   hop: boolean;
+  /** Heading to hold while stepping sideways or back. Left out, Bit turns the way it walks. */
+  face?: number;
 }
 
 export interface Motion {
@@ -98,7 +100,8 @@ function slice(m: Motion, input: MoveInput, h: number): void {
   m.x += m.vx * h;
   m.z += m.vz * h;
 
-  const turn = moving ? angleDelta(m.yaw, Math.atan2(wantX, wantZ)) : 0;
+  const heading = input.face ?? (moving ? Math.atan2(wantX, wantZ) : m.yaw);
+  const turn = angleDelta(m.yaw, heading);
   m.yawRate += (TURN_PULL * TURN_PULL * turn - 2 * TURN_PULL * m.yawRate) * h;
   m.yawRate = clamp(m.yawRate, -MAX_TURN, MAX_TURN);
   m.yaw = angleDelta(0, m.yaw + m.yawRate * h);
@@ -115,7 +118,7 @@ function slice(m: Motion, input: MoveInput, h: number): void {
 }
 
 /** Moves a round body out of any box it overlaps and cancels speed into the surface. */
-export function pushOut(m: Motion, radius: number, boxes: readonly Box[]): void {
+export function pushOut(m: Pick<Motion, 'x' | 'z' | 'vx' | 'vz'>, radius: number, boxes: readonly Box[]): void {
   for (const box of boxes) {
     const dx = m.x - box.x;
     const dz = m.z - box.z;

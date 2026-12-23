@@ -8,7 +8,7 @@ import { Bit } from '../robot/Bit';
 import { MOODS, type Mood } from '../robot/face';
 import { Wordmark } from '../ui/Wordmark';
 import { Kitchen } from '../world/Kitchen';
-import { usePanel, type Stage } from './stage';
+import { usePanel, useProgress, type Stage } from './stage';
 
 const MOOD_NAMES: Record<Mood, string> = {
   curious: 'Curious',
@@ -20,6 +20,12 @@ const MOOD_NAMES: Record<Mood, string> = {
   delighted: 'Delighted',
   lowBattery: 'Low battery',
 };
+
+/** On its own so a wipe redraws two words and not the whole page. */
+function CleanCount() {
+  const clean = useProgress((progress) => progress.clean);
+  return <span className="clean">{clean}% clean</span>;
+}
 
 export function App({ stage }: { stage: Stage }) {
   const { awake, mood, drawerOpen, muted } = usePanel();
@@ -49,11 +55,13 @@ export function App({ stage }: { stage: Stage }) {
       </Canvas>
 
       <header className="bar">
-        <p className="touch"><b>Walk</b> tap the floor <b>Touch</b> tap a thing</p>
+        <p className="touch"><b>Walk</b> tap the floor <b>Wipe</b> hold and drag</p>
         <p className="keys"><b>Walk</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</p>
         <p className="keys"><b>Jog</b> <kbd>Shift</kbd> <b>Hop</b> <kbd>Space</kbd></p>
-        <p className="keys"><b>Go or touch</b> click <b>Look</b> right drag</p>
+        <p className="keys"><b>Go</b> click <b>Wipe</b> hold and drag <b>Look</b> right drag</p>
         <p className="switches">
+          <CleanCount />
+          <button type="button" onClick={stage.newMess}>New mess <kbd>R</kbd></button>
           <button type="button" aria-pressed={drawerOpen} onClick={stage.toggleDrawer}>
             Drawer <kbd>E</kbd>
           </button>

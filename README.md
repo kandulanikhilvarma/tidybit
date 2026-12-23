@@ -9,8 +9,11 @@ A cozy game about a tall house robot and a lot of mess.
 You drive Bit around a home and do the chores: dishes, laundry, watering, and looking after the people
 who live there. It runs in the browser.
 
-**Where it is now:** Bit walks, jogs, hops, reaches and pulls faces in the kitchen. The chores come next.
+**Where it is now:** Bit walks around the kitchen and wipes breakfast off the worktops. Goals and stars for
+chores come next.
 The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
+
+![Bit wiping flour and jam off the worktop](art/concepts/wiping.png)
 
 ![The kitchen: sage cupboards, a cobalt stove, a cream fridge and a round table](art/concepts/kitchen.png)
 
@@ -23,6 +26,8 @@ The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 | Space | Hop |
 | Click or tap the floor | Walk there |
 | Click or tap a thing | Go and touch it |
+| Hold and drag on a worktop | Wipe it with a cloth |
+| R | Put the mess back |
 | Right drag | Look around |
 | E | Belly drawer |
 | 1 to 8 | Moods |

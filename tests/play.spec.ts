@@ -13,6 +13,16 @@ const bit = (page: Page) =>
     return { x, y, z, speed: Math.hypot(vx, vz) };
   });
 
+/** Where a spot on the worktop shows on the page right now. */
+const onScreen = (page: Page, x: number, z: number) =>
+  page.evaluate(([x, z]) => {
+    const { pointer, camera } = window.stage;
+    const at = pointer.target.clone().set(x!, 0.9, z!).project(camera!);
+    return [((at.x + 1) / 2) * innerWidth, ((1 - at.y) / 2) * innerHeight] as const;
+  }, [x, z]);
+
+const clean = (page: Page) => page.evaluate(() => window.stage.dirt.cleanFraction());
+
 let problems: string[];
 
 test.beforeEach(async ({ page }) => {
@@ -130,6 +140,69 @@ test('walks up to the sink and puts a hand on it when clicked', async ({ page })
     });
     return motion.z < -1 && Math.min(...near) < 0.22;
   })).toBe(true);
+});
+
+test('wipes away only the grime the cloth goes over', async ({ page }) => {
+  await page.evaluate(() => {
+    const { stage } = window;
+    const path: [number, number, number, number][] = [];
+    const before = stage.dirt.left.slice();
+    const wipe = stage.dirt.wipe;
+    stage.dirt.wipe = (x0, z0, x1, z1, radius) => {
+      path.push([x0, z0, x1, z1]);
+      return wipe(x0, z0, x1, z1, radius);
+    };
+    Object.assign(window, { path, before });
+  });
+  await page.mouse.move(...await onScreen(page, -0.3, -1.85));
+  await page.mouse.down();
+  await expect.poll(async () => page.evaluate(() => window.stage.cloth.down)).toBe(true);
+  // Lets the camera finish leaning in.
+  await page.waitForTimeout(1200);
+  for (let i = 0; i <= 30; i++) {
+    await page.mouse.move(...await onScreen(page, -0.3 + i * 0.015, -1.85 + 0.1 * Math.sin(i / 3)));
+  }
+  await page.mouse.up();
+  const seen = await page.evaluate(() => {
+    const { path, before } = window as unknown as { path: [number, number, number, number][]; before: Uint8Array };
+    const { left, columns, x0, z0 } = window.stage.dirt;
+    const toLine = (x: number, z: number, [ax, az, bx, bz]: [number, number, number, number]) => {
+      const long = (bx - ax) ** 2 + (bz - az) ** 2;
+      const t = long === 0 ? 0 : Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long));
+      return Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az));
+    };
+    let furthest = 0;
+    let wiped = 0;
+    left.forEach((now, i) => {
+      if (now === before[i]) return;
+      wiped++;
+      const x = x0 + ((i % columns) + 0.5) * 0.005;
+      const z = z0 + (Math.floor(i / columns) + 0.5) * 0.005;
+      furthest = Math.max(furthest, Math.min(...path.map((line) => toLine(x, z, line))));
+    });
+    return { furthest, wiped };
+  });
+  expect(seen.wiped).toBeGreaterThan(1500);
+  // The cloth is 8 cm from middle to edge, and a square of grime is half a centimetre wide.
+  expect(seen.furthest).toBeLessThan(0.085);
+  expect(await clean(page)).toBeGreaterThan(0.05);
+});
+
+test('scrubs a stain on one click', async ({ page }) => {
+  await page.mouse.click(...await onScreen(page, -0.36, -1.76));
+  await expect.poll(() => clean(page)).toBeGreaterThan(0.01);
+  await expect.poll(async () => page.evaluate(() => window.stage.errand)).toBeNull();
+});
+
+test('finishes at 95 percent and gets dirty again on request', async ({ page }) => {
+  await page.evaluate(() => {
+    const { dirt } = window.stage;
+    for (let row = 0; dirt.cleanFraction() < 0.95; row = (row + 1) % 9) dirt.wipe(-2.3, -2.12 + row * 0.06, 3, -2.12 + row * 0.06, 0.08);
+  });
+  await expect(page.getByText('100% clean')).toBeVisible();
+  expect(await page.evaluate(() => window.stage.dirt.left.every((v) => v === 0))).toBe(true);
+  await page.keyboard.press('KeyR');
+  await expect(page.getByText('0% clean', { exact: true })).toBeVisible();
 });
 
 test('shows every mood and opens the drawer', async ({ page }) => {

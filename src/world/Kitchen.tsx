@@ -16,6 +16,8 @@ import {
 import type { Stage } from '../app/stage';
 import { usePointing } from '../input/pointing';
 import type { Box } from '../robot/motion';
+import type { Dirt } from './dirt';
+import { createGrimePaint, Grime } from './Grime';
 import furniture from './kitchen-boxes.json';
 import palette from './kitchen-palette.json';
 import { Puffs } from './Puffs';
@@ -57,7 +59,7 @@ const BAKED_ONLY = `irradiance = vec3(0.0);\n${ShaderChunk.lights_fragment_maps.
   '',
 )}`;
 
-function createRoomPaints(roomLight: Texture, furnitureLight: Texture) {
+function createRoomPaints(roomLight: Texture, furnitureLight: Texture, dirt: Dirt) {
   const colour = strip((paint) => new Color(paint.colour).convertLinearToSRGB().toArray());
   colour.colorSpace = SRGBColorSpace;
   const surface = strip((paint) => [0, paint.roughness, paint.metalness]);
@@ -77,9 +79,13 @@ function createRoomPaints(roomLight: Texture, furnitureLight: Texture) {
   };
   // Matte paints fill most of the screen and take the cheap material. Only metal and gloss pay for reflections.
   const shiny = new MeshStandardMaterial({ roughnessMap: surface, metalnessMap: surface, roughness: 1, metalness: 1 });
+  const matte = lit(new MeshLambertMaterial(), furnitureLight);
+  const grime = createGrimePaint(dirt);
+  grime.show(matte);
   return {
     room: lit(new MeshLambertMaterial(), roomLight),
-    furniture: [lit(new MeshLambertMaterial(), furnitureLight), lit(shiny, furnitureLight)],
+    furniture: [matte, lit(shiny, furnitureLight)],
+    grime,
     outside: new MeshBasicMaterial({ map: colour }),
   };
 }
@@ -106,7 +112,11 @@ function splitByShine(geometry: BufferGeometry): BufferGeometry {
 export function Kitchen({ stage }: { stage: Stage }) {
   const { nodes } = useGLTF(MODEL);
   const light = useTexture({ room: ROOM_LIGHT, furniture: FURNITURE_LIGHT });
-  const paints = useMemo(() => createRoomPaints(light.room, light.furniture), [light.room, light.furniture]);
+  const { dirt } = stage;
+  const paints = useMemo(
+    () => createRoomPaints(light.room, light.furniture, dirt),
+    [light.room, light.furniture, dirt],
+  );
   const { floor, thing } = usePointing(stage);
   const shape = (name: string) => (nodes[name] as Mesh).geometry;
   const pieces = useMemo(() => splitByShine((nodes.furniture as Mesh).geometry), [nodes]);
@@ -154,6 +164,7 @@ export function Kitchen({ stage }: { stage: Stage }) {
           </mesh>
         ))}
       </group>
+      <Grime stage={stage} paint={paints.grime} />
       <Puffs />
     </>
   );

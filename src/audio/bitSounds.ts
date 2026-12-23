@@ -28,6 +28,8 @@ export interface BitSounds {
   say(mood: Mood): void;
   /** Motor hum follows ground speed. */
   hum(speed: number): void;
+  /** Cloth on wood follows hand speed, and gets squeakier as the worktop gets cleaner. */
+  wipe(speed: number, clean: number): void;
   toggleMute(): boolean;
   /** Resolves once the browser lets sound play. Needs a click or key press. */
   wake(): Promise<void>;
@@ -51,6 +53,16 @@ export function createBitSounds(): BitSounds {
   const motorGain = new GainNode(ctx, { gain: 0 });
   motor.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 420 })).connect(motorGain).connect(master);
   motor.start();
+
+  const cloth = new AudioBufferSourceNode(ctx, { buffer: hiss, loop: true });
+  const clothTone = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 900, Q: 0.9 });
+  const clothGain = new GainNode(ctx, { gain: 0 });
+  cloth.connect(clothTone).connect(clothGain).connect(master);
+  cloth.start();
+  const squeak = new OscillatorNode(ctx, { type: 'triangle', frequency: 1300 });
+  const squeakGain = new GainNode(ctx, { gain: 0 });
+  squeak.connect(squeakGain).connect(send);
+  squeak.start();
 
   // Browsers keep sound off until the player does something.
   const listeners = new AbortController();
@@ -129,6 +141,14 @@ export function createBitSounds(): BitSounds {
     hum(speed) {
       motorGain.gain.setTargetAtTime(Math.min(speed / 3.4, 1) * 0.05, ctx.currentTime, 0.05);
       motor.frequency.setTargetAtTime(70 + speed * 34, ctx.currentTime, 0.06);
+    },
+    wipe(speed, clean) {
+      const rub = Math.min(speed / 1.6, 1);
+      const now = ctx.currentTime;
+      clothGain.gain.setTargetAtTime(rub * 0.3, now, 0.03);
+      clothTone.frequency.setTargetAtTime(700 + rub * 900 + clean * 500, now, 0.04);
+      squeakGain.gain.setTargetAtTime(rub * rub * clean * clean * 0.1, now, 0.03);
+      squeak.frequency.setTargetAtTime(1050 + rub * 700 + Math.sin(now * 31) * 60, now, 0.03);
     },
     toggleMute() {
       muted = !muted;

@@ -1,9 +1,10 @@
 import { useGLTF, useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useMemo } from 'react';
-import { Euler, Group, Mesh, Quaternion, Vector3, type Object3D } from 'three';
+import { Euler, Group, Matrix4, Mesh, Plane, Quaternion, Vector3, type Object3D } from 'three';
 import type { Stage } from '../app/stage';
 import { puff } from '../world/Puffs';
+import { keepOnWorktop, WORKTOP_HEIGHT } from '../world/worktop';
 import { drawFace, FACE_H, FACE_W, type Mood } from './face';
 import { createGait, stepGait, type Side } from './gait';
 import { solveLimb } from './limbs';
@@ -12,6 +13,7 @@ import { createFaceMaterial, createPaint } from './paint';
 import { idleAct, moodStance, walkStance, type Point, type Stance } from './pose';
 import { follow } from './route';
 import { spring, stepSpring, type Spring } from './spring';
+import { createDrag, handFor, shuffle } from './wiping';
 
 const MODEL = '/assets/bit.glb';
 const SHADE = '/assets/bit-ao.webp';
@@ -27,6 +29,19 @@ const DRAWER_OUT = 0.15;
 const HEAD_TURN = 2.3;
 /** A tap makes Bit touch a thing for this long; holding keeps the hand there. */
 const TOUCH_TIME = 0.8;
+
+/** With the palm flat on the cloth the wrist is this high, and the middle of the cloth this far ahead of it. */
+const WRIST_HEIGHT = WORKTOP_HEIGHT + 0.058;
+const CLOTH_AHEAD = 0.075;
+/** How close the middle of the cloth comes to things on the worktop. Its edge tucks in against them. */
+const CLOTH_KEEP = 0.065;
+const WORKTOP = new Plane(new Vector3(0, 1, 0), -WORKTOP_HEIGHT);
+const UP = new Vector3(0, 1, 0);
+/** The player's view of the counter follows the cloth once it is this far to either side of the middle. */
+const VIEW_NEAR = 0.45;
+const VIEW_FAR = 0.1;
+/** The view stays at the counter this long after the last stroke. */
+const LINGER = 3;
 
 const SIDES: readonly Side[] = ['left', 'right'];
 const FINGERS = ['finger1', 'finger2', 'finger3'] as const;
@@ -118,6 +133,12 @@ function createState() {
     curl: spring(0.35),
     drawer: spring(),
     hands: { left: hand(0.42), right: hand(-0.42) },
+    /** 1 with the palm flat on the worktop. */
+    flat: { left: spring(), right: spring() },
+    drag: createDrag(),
+    wipeHand: null as Side | null,
+    /** Seconds since the cloth was last in use. */
+    rested: 0,
     idle: 0,
     blinkIn: 2,
     blink: 0,
@@ -138,6 +159,11 @@ const scratch = {
   local: new Vector3(),
   curl: new Quaternion(),
   axis: new Vector3(0, 0, 1),
+  ahead: new Vector3(),
+  side: new Vector3(),
+  under: new Vector3(),
+  level: new Matrix4(),
+  palm: new Quaternion(),
 };
 
 /** Points a limb part from one joint to the next without letting it roll round its own length. */
@@ -169,7 +195,30 @@ export function Bit({ stage }: { stage: Stage }) {
     if (driven) stage.errand = null;
     const { errand } = stage;
     const way = errand && follow(errand.route, m);
-    const input = {
+    const wiping = errand && !way ? errand.wipe : null;
+    if (wiping) {
+      const spot = errand!.touch!;
+      if (pointer.held) {
+        frame.raycaster.setFromCamera(frame.pointer, frame.camera);
+        const under = frame.raycaster.ray.intersectPlane(WORKTOP, scratch.under);
+        if (under) s.drag.follow(frame.pointer, under, spot);
+      } else {
+        s.drag.release();
+      }
+      keepOnWorktop(spot, wiping, CLOTH_KEEP);
+      s.wipeHand = handFor(spot.x, s.wipeHand);
+      const [low, high] = s.wipeHand === 'right' ? [VIEW_NEAR, VIEW_FAR] : [VIEW_FAR, VIEW_NEAR];
+      view.work ??= { x: spot.x, hand: s.wipeHand };
+      view.work.hand = s.wipeHand;
+      view.work.x = clamp(view.work.x, spot.x - low, spot.x + high);
+      s.rested = 0;
+    } else {
+      s.drag.release();
+      s.wipeHand = null;
+      s.rested += dt;
+      if (driven || (errand && !errand.wipe) || s.rested > LINGER) view.work = null;
+    }
+    const input = wiping ? { ...shuffle(m, errand!.touch!, s.wipeHand!), jog: false, hop: keys.hop } : {
       x: way ? way.x : aheadX * keys.forward - aheadZ * keys.right,
       z: way ? way.z : aheadZ * keys.forward + aheadX * keys.right,
       jog: keys.jog,
@@ -209,7 +258,12 @@ export function Bit({ stage }: { stage: Stage }) {
     // --- reach ---
     const point = scratch.local.copy(pointer.target);
     if (reaching) point.copy(errand!.touch!);
-    if (reaching && speed < 0.3) {
+    if (reaching && wiping && !pointer.held) {
+      // A tap gets a little round scrub, so one click on a stain already does something.
+      point.x += Math.cos(s.touching * 13) * 0.05;
+      point.z += Math.sin(s.touching * 13) * 0.05;
+    }
+    if (reaching && !wiping && speed < 0.3) {
       const off = angleDelta(m.yaw, Math.atan2(point.x - m.x, point.z - m.z));
       if (Math.abs(off) > 0.35) m.yaw = angleDelta(0, m.yaw + off * (1 - Math.exp(-6 * dt)));
     }
@@ -230,10 +284,15 @@ export function Bit({ stage }: { stage: Stage }) {
     sounds.hum(speed);
 
     // --- choose a stance ---
+    if (stage.react) {
+      s.flash = { mood: stage.react, left: 1.8 };
+      sounds.say(stage.react);
+      stage.react = null;
+    }
     s.idle = busy || speed > 0.05 ? 0 : s.idle + dt;
     if (s.flash && (s.flash.left -= dt) <= 0) s.flash = null;
     const act = stage.mood === 'curious' && !s.flash ? idleAct(s.idle) : null;
-    const mood = s.flash?.mood ?? act?.mood ?? stage.mood;
+    const mood = s.flash?.mood ?? act?.mood ?? (wiping && stage.mood === 'curious' ? 'focused' : stage.mood);
 
     const cos = Math.cos(m.yaw);
     const sin = Math.sin(m.yaw);
@@ -257,9 +316,12 @@ export function Bit({ stage }: { stage: Stage }) {
     stepSpring(s.sway, shift, 9, 0.9, dt);
     stepSpring(s.bob, stride * 0.022 * Math.min(speed, 2.2), 22, 0.75, dt);
     stepSpring(s.sink, stance.sink + low * 0.42, 11, 0.85, dt);
-    stepSpring(s.lean, stance.pitch + low * 0.75, 10, 0.75, dt);
+    const stretching = wiping ? clamp(Math.hypot(point.x - m.x, point.z - m.z) - 0.45, 0, 0.5) * 0.5 : 0;
+    stepSpring(s.lean, stance.pitch + low * 0.75 + stretching, 10, 0.75, dt);
     stepSpring(s.roll, stance.roll + clamp(-m.yawRate * speed * 0.012, -0.16, 0.16) - s.sway.x * 0.9, 10, 0.8, dt);
-    stepSpring(s.twist, stance.twist, 13, 0.8, dt);
+    // The shoulders go along with the scrubbing hand.
+    const scrub = wiping ? clamp(s.hands[s.wipeHand!][0].v * 0.07, -0.22, 0.22) : 0;
+    stepSpring(s.twist, stance.twist + scrub, 13, 0.8, dt);
     const breath = Math.sin(now * 2.1) * 0.004;
 
     const { body } = bit;
@@ -287,8 +349,11 @@ export function Bit({ stage }: { stage: Stage }) {
     body.updateMatrixWorld(true);
 
     // --- arms ---
+    const workX = point.x;
+    const workZ = point.z;
     body.worldToLocal(point);
-    const reacher: Side | null = reaching ? (point.x >= 0 ? 'left' : 'right') : null;
+    const reacher: Side | null = reaching ? (s.wipeHand ?? (point.x >= 0 ? 'left' : 'right')) : null;
+    stage.cloth.held = stage.cloth.down = false;
     stepSpring(s.curl, stance.curl, 18, 0.8, dt);
     const { sizes } = bit;
     for (const side of SIDES) {
@@ -297,7 +362,19 @@ export function Bit({ stage }: { stage: Stage }) {
       const busyArm = side === reacher;
       let goal: Point = stance[side];
       if (!m.grounded) goal = [goal[0] + sign * 0.1, goal[1] + 0.4, goal[2]];
-      if (busyArm) {
+      const root = arm.shoulder.getWorldPosition(scratch.root);
+      const { ahead } = scratch;
+      const flatten = busyArm && wiping !== null;
+      if (flatten) {
+        ahead.set(workX - root.x, 0, workZ - root.z);
+        const longest = (sizes.upperArm + sizes.foreArm) * ARM_STRETCH * 0.98;
+        const far = Math.sqrt(Math.max(longest ** 2 - (root.y - WRIST_HEIGHT) ** 2, 0.01));
+        const away = clamp(ahead.length() - CLOTH_AHEAD, 0.1, far);
+        ahead.normalize();
+        const wrist = scratch.target.set(root.x + ahead.x * away, WRIST_HEIGHT, root.z + ahead.z * away);
+        body.worldToLocal(wrist);
+        goal = [wrist.x, wrist.y, wrist.z];
+      } else if (busyArm) {
         const from = arm.shoulder.position;
         const gap = Math.max(point.distanceTo(from), 0.001);
         const keep = Math.max(gap - PALM, 0.12) / gap;
@@ -308,7 +385,7 @@ export function Bit({ stage }: { stage: Stage }) {
         ];
       }
       const springs = s.hands[side];
-      const quick = busyArm ? 13 : 12;
+      const quick = flatten ? 24 : busyArm ? 13 : 12;
       const firm = busyArm ? 0.95 : 0.72;
       const target = scratch.target.set(
         stepSpring(springs[0], goal[0], quick, firm, dt),
@@ -316,7 +393,9 @@ export function Bit({ stage }: { stage: Stage }) {
         stepSpring(springs[2], goal[2], quick, firm, dt),
       );
       body.localToWorld(target);
-      const root = arm.shoulder.getWorldPosition(scratch.root);
+      // Bobbing and breathing must not lift the cloth or push the hand through the wood.
+      const pressed = flatten && target.y < WRIST_HEIGHT + 0.03;
+      if (pressed) target.y = WRIST_HEIGHT;
       const pole = scratch.pole.set(sign * 0.6, -0.5, -0.8).applyQuaternion(body.quaternion);
       const limb = solveLimb(root, target, pole, sizes.upperArm, sizes.foreArm, ARM_STRETCH);
       aim(arm.upperArm, root, limb.joint, body.quaternion);
@@ -325,6 +404,24 @@ export function Bit({ stage }: { stage: Stage }) {
       arm.foreTube.scale.y = aim(arm.foreTube, limb.joint, limb.end, body.quaternion);
       arm.hand.position.set(limb.end.x, limb.end.y, limb.end.z);
       arm.hand.quaternion.copy(arm.foreArm.quaternion);
+      const flat = stepSpring(s.flat[side], flatten ? 1 : 0, 16, 1, dt);
+      if (flat > 0.01) {
+        // Fingers away from Bit, palm down.
+        if (!flatten) ahead.set(Math.sin(m.yaw), 0, Math.cos(m.yaw));
+        const { level } = scratch;
+        const palmUp = scratch.dir.copy(UP).multiplyScalar(sign);
+        const wristward = scratch.down.copy(ahead).negate();
+        level.makeBasis(palmUp, wristward, scratch.side.crossVectors(palmUp, wristward));
+        arm.hand.quaternion.slerp(scratch.palm.setFromRotationMatrix(level), Math.min(flat, 1));
+      }
+      if (flatten) {
+        const { cloth } = stage;
+        cloth.x = limb.end.x + ahead.x * CLOTH_AHEAD;
+        cloth.y = limb.end.y - WRIST_HEIGHT + WORKTOP_HEIGHT + 0.007;
+        cloth.z = limb.end.z + ahead.z * CLOTH_AHEAD;
+        cloth.held = limb.end.y < WRIST_HEIGHT + 0.3;
+        cloth.down = pressed;
+      }
 
       const curl = -sign * (busyArm ? 0.15 : s.curl.x);
       for (const { part, rest } of arm.fingers) {

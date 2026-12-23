@@ -8,6 +8,8 @@ const SETTLE_DISTANCE = 0.02;
 const SETTLE_TURN = 0.3;
 /** A foot this far from its hip has been left behind, whatever the direction of travel. */
 const ASTRAY = 0.4;
+/** A foot lands at least this far to its own side of the standing one, so side steps never cross. */
+const APART = 0.1;
 
 export interface BodyPose {
   x: number;
@@ -145,10 +147,16 @@ function carry(g: Gait, side: Side, body: BodyPose, speed: number, dt: number): 
 
   // Aim half a stance ahead of where the hip will be, so the foot passes under the body mid-stance.
   const lead = (1 - swing.t) * swing.duration + swingTime(speed) / 2;
-  const under = home(body, side);
+  const goal = home(body, side);
+  goal.x += body.vx * lead;
+  goal.z += body.vz * lead;
+  const sideX = Math.cos(body.yaw) * (side === 'left' ? 1 : -1);
+  const sideZ = -Math.sin(body.yaw) * (side === 'left' ? 1 : -1);
+  const apart = (goal.x - mate.x) * sideX + (goal.z - mate.z) * sideZ;
+  const push = mate.planted ? Math.max(APART - apart, 0) : 0;
   const ease = swing.t * swing.t * (3 - 2 * swing.t);
-  foot.x = mix(swing.fromX, under.x + body.vx * lead, ease);
-  foot.z = mix(swing.fromZ, under.z + body.vz * lead, ease);
+  foot.x = mix(swing.fromX, goal.x + sideX * push, ease);
+  foot.z = mix(swing.fromZ, goal.z + sideZ * push, ease);
   foot.yaw = swing.fromYaw + angleDelta(swing.fromYaw, body.yaw) * ease;
 
   const effort = Math.min(speed / WALK_SPEED, 1.6);

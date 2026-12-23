@@ -47,14 +47,14 @@ kbd {
   position: absolute;
   inset: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 1fr 0.75fr 1.45fr 1.55fr;
   border-bottom: var(--line);
   background: var(--cream);
 }
 
 .bar p { padding: 12px var(--gap); }
 .bar p + p { border-left: var(--line); }
-.bar kbd + b, .bar p b:nth-of-type(2) { margin-left: 10px; }
+.bar kbd + b, .bar p b:nth-of-type(n + 2) { margin-left: 10px; }
 
 /* Phones get the two things a finger can do instead of a list of keys. */
 .touch { display: none; }
