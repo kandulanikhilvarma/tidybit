@@ -165,4 +165,6 @@ floor, measured between them, averaged 60.1, so the kitchen is just short of the
 Wiping was measured the same day in Chrome without a window, so compare it only with its own idle runs. Four runs of
 7 seconds of fast strokes averaged 50.9 to 59.7 frames a second, against 58.5 to 60.1 standing idle. Three later runs
 with the chore note on screen averaged 58.0 to 60.1 wiping and 60.1 to 60.2 idle. On 2026-12-24, with the hint added, two runs averaged 59.8 and
-59.9 wiping. On battery the same laptop drops to 45 to 56, and the version before the hint drops just as far.
+59.9 wiping. Later that day, on battery, seven
+runs averaged 36 to 56 wiping. The version before the hint, measured in turn with it, got 43 to 45 against 45 to 56, so
+the hint is not what slows it down. The final camera has not been measured on mains power yet.
