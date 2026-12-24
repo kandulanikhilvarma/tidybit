@@ -1,6 +1,7 @@
 import { Vector3, type Camera, type Scene, type WebGLRenderer } from 'three';
 import { create } from 'zustand';
-import { createBitSounds, type BitSounds } from '../audio/bitSounds';
+import { START_VOLUMES, type Channel, type Volumes } from '../audio/mixer';
+import { createSounds, type LiveSounds } from '../audio/sounds';
 import { HOME_YAW, type Close, type View } from '../camera/FollowCamera';
 import { createBreakfast } from '../chores/counters/breakfast';
 import { BREAKFAST, type BreakfastWork } from '../chores/breakfast/rules';
@@ -24,6 +25,9 @@ interface Panel {
   mood: Mood;
   drawerOpen: boolean;
   muted: boolean;
+  volumes: Volumes;
+  /** The volume sliders are showing. */
+  mixing: boolean;
   /** Stars and their goals are for those who want them. */
   stars: boolean;
 }
@@ -34,6 +38,8 @@ export const usePanel = create<Panel>(() => ({
   mood: 'curious',
   drawerOpen: false,
   muted: false,
+  volumes: START_VOLUMES,
+  mixing: false,
   stars: true,
 }));
 
@@ -70,7 +76,7 @@ export interface Stage {
   readonly view: View;
   readonly boxes: readonly Box[];
   readonly keyboard: Keyboard;
-  readonly sounds: BitSounds;
+  readonly sounds: LiveSounds;
   /** Where the player points in the room. */
   readonly pointer: { target: Vector3; held: boolean };
   /** Somewhere the player sent Bit. Driving with the keys cancels it. */
@@ -102,6 +108,8 @@ export interface Stage {
   setMood(mood: Mood): void;
   toggleDrawer(): void;
   toggleMute(): void;
+  toggleMixer(): void;
+  setVolume(channel: Channel, volume: number): void;
   toggleStars(): void;
 }
 
@@ -111,7 +119,7 @@ export const WASH_STAND = -0.58;
 const ARM_REACH = 0.95;
 
 export function createStage(boxes: readonly Box[]): Stage {
-  const sounds = createBitSounds();
+  const sounds = createSounds();
   const dishes = createRun(DISHES);
   const breakfast = createRun(BREAKFAST);
 
@@ -191,7 +199,16 @@ export function createStage(boxes: readonly Box[]): Stage {
       sounds.drawer(drawerOpen);
     },
     toggleMute() {
-      usePanel.setState({ muted: sounds.toggleMute() });
+      const muted = !usePanel.getState().muted;
+      usePanel.setState({ muted });
+      sounds.mute(muted);
+    },
+    toggleMixer() {
+      usePanel.setState(({ mixing }) => ({ mixing: !mixing }));
+    },
+    setVolume(channel, volume) {
+      usePanel.setState(({ volumes }) => ({ volumes: { ...volumes, [channel]: volume } }));
+      sounds.setVolume(channel, volume);
     },
     toggleStars() {
       usePanel.setState(({ stars }) => ({ stars: !stars }));
@@ -213,6 +230,8 @@ export function createStage(boxes: readonly Box[]): Stage {
     if (code === 'KeyM') stage.toggleMute();
     if (code === 'KeyR') stage.newMess();
     if (code === 'KeyT') stage.toggleStars();
+    if (code === 'KeyV') stage.toggleMixer();
+    if (code === 'Escape') usePanel.setState({ mixing: false });
     const mood = code.startsWith('Digit') ? MOODS[Number(code.slice(5)) - 1] : undefined;
     if (mood) stage.setMood(mood);
   }

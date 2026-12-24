@@ -279,6 +279,66 @@ test('finishes at 95 percent and gets dirty again on request', async ({ page }) 
   expect(await page.evaluate(() => [window.stage.counters.stars, window.stage.counters.over])).toEqual([0, false]);
 });
 
+/** The loudest the game got over the next second and a half, from 0 to 1. */
+const loudness = (page: Page) =>
+  page.evaluate(async () => {
+    const { out } = window.stage.sounds;
+    const ear = out.context.createAnalyser();
+    out.connect(ear);
+    const wave = new Float32Array(ear.fftSize);
+    let peak = 0;
+    for (let i = 0; i < 50; i++) {
+      ear.getFloatTimeDomainData(wave);
+      peak = Math.max(peak, ...wave.map(Math.abs));
+      await new Promise((done) => setTimeout(done, 30));
+    }
+    out.disconnect(ear);
+    return peak;
+  });
+
+test('plays music, and each volume slider turns its own sounds down', async ({ page }) => {
+  await page.waitForTimeout(1200);
+  expect(await loudness(page)).toBeGreaterThan(0.02);
+  await page.keyboard.press('KeyV');
+  const panel = page.getByRole('region', { name: 'Volume' });
+  await expect(panel).toBeVisible();
+  await panel.getByRole('slider', { name: 'Music' }).fill('0');
+  await panel.getByRole('slider', { name: 'Room' }).fill('0');
+  // The last notes have to ring out of the room echo.
+  await page.waitForTimeout(1200);
+  expect(await loudness(page)).toBeLessThan(0.001);
+  const [voice] = await Promise.all([loudness(page), page.evaluate(() => window.stage.setMood('proud'))]);
+  expect(voice).toBeGreaterThan(0.05);
+  await page.keyboard.press('KeyV');
+  await expect(panel).toBeHidden();
+});
+
+test('moves a slider with the arrow keys and not Bit', async ({ page }) => {
+  await page.keyboard.press('KeyV');
+  const slider = page.getByRole('slider', { name: 'Music' });
+  const [from, before] = [await bit(page), Number(await slider.inputValue())];
+  await slider.focus();
+  await page.keyboard.press('ArrowRight', { delay: 300 });
+  expect(Number(await slider.inputValue())).toBeGreaterThan(before);
+  const now = await bit(page);
+  expect(Math.hypot(now.x - from.x, now.z - from.z)).toBeLessThan(0.01);
+});
+
+test('brings one more player into the band for each finished chore', async ({ page }) => {
+  await page.evaluate(() => {
+    const { sounds, dirt } = window.stage;
+    const play = sounds.band;
+    Object.assign(sounds, { band: (size: number) => { document.body.dataset.band = String(size); play(size); } });
+    Object.assign(window, { scrub: () => { for (let z = -2.2; z < -1.6; z += 0.04) dirt.wipe(-3, z, 3, z, 0.05, 99); } });
+  });
+  const band = page.locator('body');
+  await expect(band).toHaveAttribute('data-band', '1');
+  await page.evaluate(() => (window as unknown as { scrub(): void }).scrub());
+  await expect(band).toHaveAttribute('data-band', '2');
+  await page.keyboard.press('KeyR');
+  await expect(band).toHaveAttribute('data-band', '1');
+});
+
 test('shows every mood and opens the drawer', async ({ page }) => {
   for (const name of ['Focused', 'Proud', 'Startled', 'Sleepy', 'Embarrassed', 'Delighted', 'Low battery', 'Curious']) {
     const button = page.getByRole('button', { name });

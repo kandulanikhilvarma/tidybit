@@ -19,7 +19,7 @@ flowchart LR
   limbs --> Bit[robot/Bit]
   face[robot/face] --> Bit
   motion --> camera[camera/FollowCamera]
-  Bit --> sounds[audio/bitSounds]
+  Bit --> sounds[audio/sounds]
   Bit --> puffs[world/Puffs]
   Bit --> grime[counters/Grime]
   grime --> dirt[chores/dirt]
@@ -33,6 +33,8 @@ flowchart LR
   breakfast --> Bit
   breakfast --> chore
   chore --> note[ui/ChoreNote]
+  chore --> hearing[audio/Hearing]
+  hearing --> sounds
 ```
 
 1. `keyboard` turns held keys into a direction. It lets go of everything when the window loses focus.
@@ -204,6 +206,38 @@ sound or the page.
 To add a chore, make `src/chores/<name>/rules.ts` with a `Chore` in it, create a run for it on the `Stage`, and
 test the rules in `tests`. Add its name to `Job` in
 `src/ui/progress.ts` and call `showProgress` every frame: the note shows whichever chore Bit is doing.
+
+## Sound
+
+```mermaid
+flowchart LR
+  score[score: notes of a bar] --> band[band]
+  band --> music((music))
+  texture[texture] --> loops[loops]
+  body[body] --> effects((effects))
+  things[things] --> effects
+  loops --> effects
+  speak[body: speak] --> voice((voice))
+  ambience[ambience] --> room((room))
+  music --> mixer[mixer]
+  effects --> mixer
+  voice --> mixer
+  room --> mixer
+  mixer --> echo[room echo]
+  echo --> out[limiter, speakers]
+  mixer --> out
+```
+
+`src/audio/sounds.ts` is the only door: the rest of the game calls `sounds.step()`, `sounds.wipe(speed, clean)`
+and so on. `buildSounds` takes any audio clock, so a tool can play the game into a file and measure it.
+
+- Loops run all the time at zero volume. Chores send them the hand's speed on every frame.
+- The band and the clock on the wall are booked 0.6 s ahead by a timer that does not wait for frames, so music
+  keeps time when drawing is slow.
+- `Hearing` counts the finished chores and tells the band how many may play.
+- `score`, `texture` and `room` are plain arithmetic with a fixed seed. The same bar always comes out the same.
+
+The sound list and the rules behind it are in [AUDIO-BIBLE.md](AUDIO-BIBLE.md).
 
 ## Limits
 

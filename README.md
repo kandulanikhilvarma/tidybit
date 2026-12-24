@@ -10,7 +10,8 @@ You drive Bit around a home and do the chores: dishes, laundry, watering, and lo
 who live there. It runs in the browser.
 
 **Where it is now:** Bit walks around the kitchen, wipes the worktops, washes the dishes and makes
-pancakes, for up to three stars each. More sound comes next.
+pancakes, for up to three stars each. A small band plays along and gains a player with each finished
+chore. The title screen and settings come next.
 The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 
 ![Bit wiping flour and jam off the worktop](art/concepts/wiping.png)
@@ -41,6 +42,7 @@ The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 | 1 to 8 | Moods |
 | T | Stars on or off |
 | M | Sound on or off |
+| V | Volume of music, effects, Bit's voice and the room |
 
 ## Run it
 
@@ -71,6 +73,7 @@ ffmpeg -i art/blender/kitchen-furniture-light.png -quality 92 public/assets/kitc
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code fits together
 - [docs/ART-BIBLE.md](docs/ART-BIBLE.md): colours, type and what makes Bit look like Bit
+- [docs/AUDIO-BIBLE.md](docs/AUDIO-BIBLE.md): the band, the chore sounds and how loud they are
 - [CREDITS.md](CREDITS.md): fonts, libraries and influences
 
 Code is [MIT](LICENSE). Models, pictures and sounds are [CC BY 4.0](LICENSE-ASSETS).

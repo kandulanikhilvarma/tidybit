@@ -9,9 +9,11 @@ import { DishHint } from '../chores/dishes/DishHint';
 import { Dishes } from '../chores/dishes/Dishes';
 import { WipeHint } from '../chores/counters/WipeHint';
 import { SmoothEdges } from '../camera/SmoothEdges';
+import { Hearing } from '../audio/Hearing';
 import { Bit } from '../robot/Bit';
 import { MOODS, type Mood } from '../robot/face';
 import { ChoreNote } from '../ui/ChoreNote';
+import { VolumePanel } from '../ui/VolumePanel';
 import { Wordmark } from '../ui/Wordmark';
 import { Kitchen } from '../world/Kitchen';
 import { usePanel, type Stage } from './stage';
@@ -28,7 +30,7 @@ const MOOD_NAMES: Record<Mood, string> = {
 };
 
 export function App({ stage }: { stage: Stage }) {
-  const { awake, mood, drawerOpen, muted, stars } = usePanel();
+  const { awake, mood, drawerOpen, muted, mixing, stars } = usePanel();
   const [sharpness, setSharpness] = useState(() => Math.min(window.devicePixelRatio, 1.5));
 
   return (
@@ -51,6 +53,7 @@ export function App({ stage }: { stage: Stage }) {
           <Bit stage={stage} />
           <Dishes stage={stage} />
           <Breakfast stage={stage} />
+          <Hearing stage={stage} />
           <FollowCamera motion={stage.motion} view={stage.view} title={!awake} />
           <SmoothEdges />
         </Suspense>
@@ -72,7 +75,11 @@ export function App({ stage }: { stage: Stage }) {
           <button type="button" aria-pressed={!muted} onClick={stage.toggleMute}>
             {muted ? 'Sound off' : 'Sound on'} <kbd>M</kbd>
           </button>
+          <button type="button" aria-pressed={mixing} aria-expanded={mixing} aria-controls="volumes" onClick={stage.toggleMixer}>
+            Volume <kbd>V</kbd>
+          </button>
         </p>
+        <VolumePanel stage={stage} />
       </header>
 
       <main className="title" inert={awake}>

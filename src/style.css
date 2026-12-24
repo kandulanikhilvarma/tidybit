@@ -47,7 +47,7 @@ kbd {
   position: absolute;
   inset: 0 0 auto;
   display: grid;
-  grid-template-columns: 1fr 0.75fr 1.45fr 1.55fr;
+  grid-template-columns: 0.87fr 0.78fr 1.28fr 1.82fr;
   border-bottom: var(--line);
   background: var(--cream);
 }
@@ -66,6 +66,28 @@ kbd {
 .switches { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: flex-end; }
 .switches button { padding: 0; }
 .switches [aria-pressed='true'] kbd { background: var(--ink); color: var(--cream); }
+
+.volumes {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: var(--gap);
+  display: grid;
+  gap: 10px;
+  width: 300px;
+  padding: 14px 16px;
+  border: var(--line);
+  border-radius: 10px;
+  background: var(--cream);
+}
+.volumes[hidden] { display: none; }
+.volumes label { display: grid; grid-template-columns: 76px 1fr 2.4em; gap: 10px; align-items: center; }
+.volumes output { text-align: right; font-variant-numeric: tabular-nums; }
+.volumes input { width: 100%; height: 28px; margin: 0; background: none; appearance: none; cursor: pointer; }
+.volumes input::-webkit-slider-runnable-track { height: 6px; border: var(--line); border-radius: 3px; background: linear-gradient(var(--cobalt) 0 0) 0 / var(--full) 100% no-repeat; }
+.volumes input::-moz-range-track { height: 4px; border: var(--line); border-radius: 3px; }
+.volumes input::-moz-range-progress { height: 4px; background: var(--cobalt); }
+.volumes input::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -8px; border: var(--line); border-radius: 50%; background: var(--persimmon); appearance: none; }
+.volumes input::-moz-range-thumb { width: 18px; height: 18px; border: var(--line); border-radius: 50%; background: var(--persimmon); }
 
 .title {
   position: absolute;

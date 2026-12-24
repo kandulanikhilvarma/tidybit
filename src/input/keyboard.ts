@@ -32,6 +32,8 @@ export function createKeyboard(onPress: (code: string) => void): Keyboard {
 
   window.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // The arrows move a volume slider while it is the one in use.
+    if (event.target instanceof HTMLInputElement && event.code.startsWith('Arrow')) return;
     if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
     if (!event.repeat) onPress(event.code);
     held.add(event.code);
