@@ -5,7 +5,8 @@ import { createSounds, type LiveSounds } from '../audio/sounds';
 import { HOME_YAW, type Close, type View } from '../camera/FollowCamera';
 import type { Built, BuiltId, Kit } from '../chores/kit';
 import { createRun, type Run } from '../game/chore';
-import { NEW_SAVE, withChore, type Save } from '../game/save';
+import { EVENING, mayEnd, minutesAt, MORNING, planDay } from '../game/day';
+import { NEW_SAVE, withChore, withNextDay, type Save } from '../game/save';
 import { easeOf, levelOf, type Ease } from '../game/skills';
 import { keep, load } from './keep';
 import { loadSettings, saveSettings, START_SETTINGS, type Settings } from './settings';
@@ -20,12 +21,23 @@ import type { Stretch } from '../world/worktop';
 /** What can go wrong with the save, for the player to know about. */
 export type Problem = 'damaged' | 'newer' | 'blocked' | 'older';
 
+/**
+ * How a day ends: `dusk` closes a curtain, behind which the camera goes to its place and the morning's picture is
+ * taken. `tour` shows the room, `evening` what the day brought, and `dawn` hides how the next mess is laid out.
+ */
+export type Time = 'day' | 'dusk' | 'tour' | 'evening' | 'dawn';
+
 interface Panel extends Settings {
   /** The room has been drawn and Bit can be woken. */
   ready: boolean;
   /** The room could not be loaded or drawn. */
   failed: boolean;
   awake: boolean;
+  time: Time;
+  /** What the browser keeps. It is on the next day as soon as a day ends. */
+  save: Save;
+  /** The day that just ended, for the evening to look back on. */
+  ended: Save | null;
   mood: Mood;
   drawerOpen: boolean;
   /** June's note is up. */
@@ -42,6 +54,9 @@ export const usePanel = create<Panel>(() => ({
   ready: false,
   failed: false,
   awake: false,
+  time: 'day',
+  save: NEW_SAVE,
+  ended: null,
   mood: 'curious',
   drawerOpen: false,
   noting: false,
@@ -102,6 +117,10 @@ export interface Stage {
   readonly cloth: { x: number; y: number; z: number; held: boolean; down: boolean };
   /** Something just happened that Bit should show on its face. Bit clears it. */
   react: Mood | null;
+  /** The time in the house, which the light follows. */
+  minutes: number;
+  /** Where the picture of the morning goes. */
+  photo: HTMLCanvasElement | null;
   readonly mood: Mood;
   readonly drawerOpen: boolean;
   renderer: WebGLRenderer | null;
@@ -117,6 +136,16 @@ export interface Stage {
   /** The way round the furniture from where Bit is. */
   routeTo(to: Spot): Spot[];
   newMess(): void;
+  /** Ends the day, once enough is done. From here on the game is on the next one. */
+  endDay(): void;
+  /** Lays the room out as it was in the morning. */
+  showMorning(): void;
+  /** Leaves the room as Bit left it at the end of the day. */
+  showEvening(): void;
+  skipTour(): void;
+  nextMorning(): void;
+  /** Wakes Bit up on the new day. */
+  startDay(): void;
   /** Forgets everything the player has done. The settings stay. */
   startOver(): void;
   closeNotice(): void;
@@ -131,14 +160,21 @@ export interface Stage {
 
 /** Close enough to touch something without taking a step. */
 const ARM_REACH = 0.95;
+/** Where a day starts: on the open floor, facing the player. */
+const HOME = { x: 0.55, z: 0.1, yaw: 0.2 };
+/** Where Bit waits for the evening's pictures: beside the worktops and not in front of them. */
+const ASIDE = { x: -1.45, z: -0.8, yaw: 0.6 };
+const HANDS_OFF = { right: 0, forward: 0, jog: false, hop: false };
+const FACES: Readonly<Partial<Record<Time, Mood>>> = { dusk: 'sleepy', tour: 'proud', evening: 'proud', dawn: 'sleepy' };
 
 export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage {
   const sounds = createSounds();
   const loaded = load();
   let { save } = loaded;
   const runs = Object.fromEntries(
-    kits.map(({ id, rules }) => [id, createRun(rules, (stars) => write(withChore(save, id, stars)))]),
+    kits.map(({ id, rules }) => [id, createRun(rules, (stars) => finished(id, stars))]),
   ) as Stage['runs'];
+  const keyboard = createKeyboard(press);
   const ease: Ease = (hand) => easeOf(levelOf(save.uses[hand]));
   const things = Object.fromEntries(kits.map(({ id, lay }) => [id, lay(() => runs[id].work, ease)])) as Stage['things'];
 
@@ -146,7 +182,8 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
     motion: createMotion(),
     view: { yaw: HOME_YAW, pitch: 0.2, work: null },
     boxes,
-    keyboard: createKeyboard(press),
+    // Bit stands still while the day ends.
+    keyboard: { ...keyboard, read: () => (usePanel.getState().time === 'day' ? keyboard.read() : HANDS_OFF) },
     sounds,
     pointer: { target: new Vector3(0, 1.4, 6), held: false },
     errand: null,
@@ -158,9 +195,11 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
     bench: { stand: -0.58, x: -1, close: 'hold', hand: 'left' },
     cloth: { x: 0, y: 0, z: 0, held: false, down: false },
     react: null,
+    minutes: MORNING,
+    photo: null,
     get mood() {
-      const { awake, mood } = usePanel.getState();
-      return awake ? mood : 'sleepy';
+      const { awake, mood, time } = usePanel.getState();
+      return awake ? FACES[time] ?? mood : 'sleepy';
     },
     get drawerOpen() {
       return usePanel.getState().drawerOpen;
@@ -212,11 +251,43 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
         runs[id].restart();
       }
     },
+    endDay() {
+      const { awake, time } = usePanel.getState();
+      const today = save;
+      if (!awake || time !== 'day' || !mayEnd(planDay(today.day), today.done)) return;
+      if (!write(withNextDay(today))) return;
+      stage.errand = null;
+      stage.pointer.held = false;
+      usePanel.setState({ time: 'dusk', ended: today, settling: false });
+    },
+    showMorning() {
+      stage.newMess();
+      stage.errand = null;
+      Object.assign(stage.motion, createMotion(), usePanel.getState().time === 'dusk' ? ASIDE : HOME);
+      Object.assign(stage.view, { yaw: HOME_YAW, pitch: 0.2, work: null });
+      stage.minutes = MORNING;
+    },
+    showEvening() {
+      tidy(usePanel.getState().ended ?? save);
+      stage.minutes = EVENING;
+    },
+    skipTour() {
+      if (usePanel.getState().time === 'tour') usePanel.setState({ time: 'evening' });
+    },
+    nextMorning() {
+      if (usePanel.getState().time === 'evening') usePanel.setState({ time: 'dawn' });
+    },
+    startDay() {
+      if (usePanel.getState().time !== 'dawn') return;
+      usePanel.setState({ time: 'day', ended: null, noting: true, mood: 'curious' });
+      sounds.say('curious');
+    },
     startOver() {
       // The turn goes on counting, so that a tab left open cannot bring the old game back.
       if (!write({ ...NEW_SAVE, turn: save.turn + 1 })) return;
       stage.errand = null;
       stage.newMess();
+      stage.minutes = MORNING;
       usePanel.setState({ settling: false, noting: true });
     },
     closeNotice() {
@@ -261,11 +332,27 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
 
   if (loaded.trouble !== 'none') usePanel.setState({ problem: loaded.trouble });
   let toldBlocked = loaded.trouble === 'blocked';
-  for (const kit of kits) {
-    const stars = save.done[kit.id];
-    if (!stars) continue;
-    runs[kit.id].resume(stars);
-    kit.finish(things[kit.id]);
+  usePanel.setState({ save });
+  tidy(save);
+  stage.minutes = minutesAt(Object.keys(save.done).length);
+
+  /** Finishes the chores that were done that day, without playing them. */
+  function tidy({ done }: Save) {
+    for (const kit of kits) {
+      const stars = done[kit.id];
+      if (!stars) continue;
+      runs[kit.id].resume(stars);
+      kit.finish(things[kit.id]);
+    }
+  }
+
+  function finished(id: BuiltId, stars: number) {
+    const plan = planDay(save.day);
+    const could = mayEnd(plan, save.done);
+    write(withChore(save, id, stars));
+    stage.minutes = minutesAt(Object.keys(save.done).length);
+    // The note holds the way to end the day, so it comes back even if it was put away.
+    if (!could && mayEnd(plan, save.done)) usePanel.setState({ noting: true });
   }
 
   /** The only place that saves. Says whether the game goes on from the new save. */
@@ -276,6 +363,7 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
       return false;
     }
     save = next;
+    usePanel.setState({ save });
     if (result === 'blocked' && !toldBlocked) {
       toldBlocked = true;
       usePanel.setState({ problem: 'blocked' });
@@ -287,15 +375,19 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
     return findRoute(stage.motion, to, BODY_RADIUS, boxes);
   }
 
-  /** On the title, touching the room wakes Bit and does no more than that. */
+  /** On the title, touching the room wakes Bit and does no more than that. While the day ends it does nothing. */
   function asleep() {
-    if (usePanel.getState().awake) return false;
+    const { awake, time } = usePanel.getState();
+    if (awake) return time !== 'day';
     stage.wake();
     return true;
   }
 
   function press(code: string) {
     if (code === 'Tab') return;
+    const { time } = usePanel.getState();
+    if (time === 'tour') return stage.skipTour();
+    if (time !== 'day' && code !== 'KeyM') return;
     if (code === 'Escape') return stage.toggleSettings();
     if (code === 'KeyM') return stage.toggleMute();
     if (!usePanel.getState().awake) return stage.wake();

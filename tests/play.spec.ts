@@ -33,8 +33,8 @@ test.beforeEach(async ({ page }) => {
   });
   await page.goto('/');
   await page.waitForFunction(() => (window.stage.renderer?.info.render.triangles ?? 0) > 20_000);
-  await page.getByRole('button', { name: 'Wake Bit' }).click();
-  await expect(page.getByRole('navigation', { name: "Bit's mood" })).toBeVisible();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await expect(page.getByRole('complementary', { name: "June's note" })).toBeVisible();
 });
 
 test.afterEach(() => expect(problems).toEqual([]));
@@ -390,20 +390,23 @@ test('remembers the settings after a reload', async ({ page }) => {
   await page.keyboard.press('KeyM');
   await page.reload();
   // The settings open on the title too, and do not wake Bit.
-  await page.getByRole('button', { name: 'Wake Bit' }).waitFor();
+  await page.getByRole('button', { name: 'New game' }).waitFor();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('slider', { name: 'Music' })).toHaveValue('25');
   await expect(page.getByRole('switch', { name: 'Stars and goals' })).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'Sound' })).not.toBeChecked();
-  await expect(page.getByRole('button', { name: 'Wake Bit' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
 });
 
 test('shows every mood and opens the drawer', async ({ page }) => {
+  await page.keyboard.press('Escape');
   for (const name of ['Focused', 'Proud', 'Startled', 'Sleepy', 'Embarrassed', 'Delighted', 'Low battery', 'Curious']) {
     const button = page.getByRole('button', { name });
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
   }
+  await page.keyboard.press('Digit3');
+  await expect(page.getByRole('button', { name: 'Proud' })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('KeyE');
   await expect(page.getByRole('button', { name: 'Drawer' })).toHaveAttribute('aria-pressed', 'true');
 });
@@ -412,7 +415,7 @@ test('cannot be scrolled out of place', async ({ page }) => {
   // The browser scrolls a page by itself to show a button, even one that is still sliding in.
   const moved = await page.evaluate(() => {
     document.querySelector('.title')!.scrollIntoView();
-    document.querySelector('.moods')!.scrollIntoView();
+    document.querySelector('.note')!.scrollIntoView();
     window.scrollTo(0, 500);
     return [window.scrollY, document.querySelector('canvas')!.getBoundingClientRect().top];
   });
@@ -634,7 +637,7 @@ test.describe('the save', () => {
   });
   const comeBack = async (page: Page) => {
     await page.reload();
-    await page.getByRole('button', { name: 'Wake Bit' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
   };
   const listed = (page: Page, name: string) => page.getByRole('complementary', { name: "June's note" }).getByRole('button', { name });
   const notice = (page: Page) => page.getByRole('alert');
@@ -699,7 +702,7 @@ test.describe('the save', () => {
     const first = await cloth();
     expect(first.rubbed).toBeCloseTo(0.08, 5);
     expect(first.drawn).toBeCloseTo(1, 1);
-    await page.evaluate(() => localStorage.setItem('tidybit.save', JSON.stringify({ version: 1, turn: 30, uses: { wipe: 14 } })));
+    await page.evaluate(() => localStorage.setItem('tidybit.save', JSON.stringify({ version: 1, turn: 30, day: 2, uses: { wipe: 14 } })));
     await comeBack(page);
     const later = await cloth();
     expect(later.rubbed).toBeCloseTo(0.1, 5);
@@ -714,7 +717,7 @@ test.describe('the save', () => {
     await expect(notice(page)).toContainText('open somewhere else');
     expect(await saved(page)).toEqual(theirs);
     await notice(page).getByRole('button', { name: 'Load that progress' }).click();
-    await page.getByRole('button', { name: 'Wake Bit' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
     await expect(listed(page, 'Wash the dishes')).toBeDisabled();
     await expect(listed(page, 'Wipe the worktops')).toBeEnabled();
     await expect(notice(page)).toBeHidden();
@@ -737,7 +740,7 @@ test.describe('the save', () => {
     await page.evaluate(() => localStorage.setItem('tidybit.save', '{"version":1,"turn":12,"do'));
     await page.reload();
     await expect(notice(page)).toContainText('could not be read');
-    await page.getByRole('button', { name: 'Wake Bit' }).click();
+    await page.getByRole('button', { name: 'New game' }).click();
     await expect(listed(page, 'Wipe the worktops')).toBeEnabled();
     expect(await page.evaluate(() => localStorage.getItem('tidybit.save.old'))).toBe('{"version":1,"turn":12,"do');
   });
@@ -788,7 +791,7 @@ test.describe('title', () => {
     await page.keyboard.press('KeyW');
     await expect(loading).toBeVisible();
     open();
-    await expect(page.getByRole('button', { name: 'Wake Bit' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'New game' })).toBeEnabled();
   });
 
   test('says so when the kitchen cannot be loaded', async ({ page }) => {
@@ -806,17 +809,17 @@ test.describe('title', () => {
     await expect(page.getByText('tidybit did not load.')).toBeVisible();
     await page.unroute('**/assets/index-*.js');
     await page.getByRole('link', { name: 'Try again' }).click();
-    await expect(page.getByRole('button', { name: 'Wake Bit' })).toBeEnabled({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'New game' })).toBeEnabled({ timeout: 15_000 });
     // The browser reports the request that was stopped on purpose.
     problems = [];
   });
 
   test('lets Bit sleepwalk, and a click on the room only wakes it', async ({ page }) => {
     await page.reload();
-    await page.getByRole('button', { name: 'Wake Bit' }).waitFor();
+    await page.getByRole('button', { name: 'New game' }).waitFor();
     await expect.poll(async () => { const { x, z } = await bit(page); return Math.hypot(x, z); }, { timeout: 15_000 }).toBeGreaterThan(0.5);
     await page.mouse.click(700, 500);
-    await expect(page.getByRole('navigation', { name: "Bit's mood" })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: "June's note" })).toBeVisible();
     expect(await page.evaluate(() => window.stage.errand)).toBeNull();
   });
 });

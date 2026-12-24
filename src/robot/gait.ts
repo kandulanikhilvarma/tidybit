@@ -8,6 +8,8 @@ const SETTLE_DISTANCE = 0.02;
 const SETTLE_TURN = 0.3;
 /** A foot this far from its hip has been left behind, whatever the direction of travel. */
 const ASTRAY = 0.4;
+/** No stride leaves a foot this far behind. Bit was put somewhere else, and its feet go with it. */
+const MOVED = 0.75;
 /** A foot lands at least this far to its own side of the standing one, so side steps never cross. */
 const APART = 0.1;
 
@@ -84,6 +86,9 @@ function swingTime(speed: number): number {
 
 export function stepGait(g: Gait, body: BodyPose, dt: number): void {
   g.landed = [];
+  if (Math.hypot(g.left.x - body.x, g.left.z - body.z) > MOVED) {
+    for (const side of SIDES) Object.assign(g[side], home(body, side), { y: 0, yaw: body.yaw, pitch: 0, planted: true });
+  }
   if (!body.grounded) return dangle(g, body, dt);
   if (g.airborne) return touchDown(g);
 

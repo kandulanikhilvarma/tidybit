@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keep, load } from '../src/app/keep';
 import { KITS } from '../src/chores/kits';
 import { createRun } from '../src/game/chore';
-import { NEW_SAVE, parseSave, withChore, type Save } from '../src/game/save';
+import { NEW_SAVE, parseSave, withChore, withNextDay, type Save } from '../src/game/save';
 import { FIRST_DAY } from '../src/game/skills';
 
 const MINE: Save = {
@@ -55,6 +55,10 @@ describe('a save', () => {
     expect(once).toMatchObject({ turn: 1, day: 1, done: { counters: 3 } });
     expect(withChore(once, 'counters', 1)).toMatchObject({ turn: 2, day: 1, done: { counters: 3 } });
     expect(NEW_SAVE.done).toEqual({});
+  });
+
+  it('goes to the next day with a clean list and everything else kept', () => {
+    expect(withNextDay(MINE)).toEqual({ ...MINE, turn: 42, day: 10, done: {} });
   });
 });
 

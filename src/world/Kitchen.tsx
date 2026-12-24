@@ -1,5 +1,6 @@
 import { Environment, Lightformer, useGLTF, useTexture } from '@react-three/drei';
-import { useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useMemo, useRef } from 'react';
 import {
   Color,
   DataTexture,
@@ -10,6 +11,7 @@ import {
   ShaderChunk,
   SRGBColorSpace,
   type BufferGeometry,
+  type DirectionalLight,
   type Mesh,
   type Texture,
 } from 'three';
@@ -18,6 +20,7 @@ import type { Dirt } from '../chores/dirt';
 import { grimePaintOf } from '../chores/counters/Grime';
 import { usePointing } from '../input/pointing';
 import type { Box } from '../robot/motion';
+import { createDaylight, daylightAt } from './daylight';
 import furniture from './kitchen-boxes.json';
 import palette from './kitchen-palette.json';
 import { Puffs } from './Puffs';
@@ -57,9 +60,12 @@ function strip(pixel: (paint: (typeof palette)[number]) => number[]): DataTextur
 const BAKED_ONLY = `irradiance = vec3(0.0);\n${ShaderChunk.lights_fragment_maps.replace(
   'irradiance += getIBLIrradiance( geometryNormal );',
   '',
-)}`;
+).replace('irradiance += lightMapIrradiance;', 'irradiance += lightMapIrradiance * bakedTint;')}`;
 
-function createRoomPaints(roomLight: Texture, furnitureLight: Texture, dirt: Dirt) {
+/** Seconds the light takes to get most of the way to a new time of day. */
+const LIGHT_TURNS = 2.5;
+
+function createRoomPaints(roomLight: Texture, furnitureLight: Texture, dirt: Dirt, bakedTint: Color) {
   const colour = strip((paint) => new Color(paint.colour).convertLinearToSRGB().toArray());
   colour.colorSpace = SRGBColorSpace;
   const surface = strip((paint) => [0, paint.roughness, paint.metalness]);
@@ -73,7 +79,8 @@ function createRoomPaints(roomLight: Texture, furnitureLight: Texture, dirt: Dir
     material.lightMap = light;
     material.lightMapIntensity = LIGHT_SCALE;
     material.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', BAKED_ONLY);
+      shader.uniforms.bakedTint = { value: bakedTint };
+      shader.fragmentShader = `uniform vec3 bakedTint;\n${shader.fragmentShader.replace('#include <lights_fragment_maps>', BAKED_ONLY)}`;
     };
     return material;
   };
@@ -111,10 +118,26 @@ export function Kitchen({ stage }: { stage: Stage }) {
   const { nodes } = useGLTF(MODEL);
   const light = useTexture({ room: ROOM_LIGHT, furniture: FURNITURE_LIGHT });
   const dirt = stage.things.counters;
+  const daylight = useMemo(createDaylight, []);
   const paints = useMemo(
-    () => createRoomPaints(light.room, light.furniture, dirt),
-    [light.room, light.furniture, dirt],
+    () => createRoomPaints(light.room, light.furniture, dirt, daylight.baked),
+    [light.room, light.furniture, dirt, daylight],
   );
+  const sun = useRef<DirectionalLight>(null!);
+  const shown = useRef<number | null>(null);
+  useFrame(({ scene }, delta) => {
+    // Behind the curtain, and when the page opens, the light is there at once.
+    const { time } = usePanel.getState();
+    const slowly = shown.current !== null && time !== 'dusk' && time !== 'dawn';
+    const now = shown.current ?? stage.minutes;
+    shown.current = slowly ? now + (stage.minutes - now) * (1 - Math.exp(-Math.min(delta, 0.1) / LIGHT_TURNS)) : stage.minutes;
+    daylightAt(shown.current, daylight);
+    sun.current.color.copy(daylight.sun);
+    sun.current.intensity = daylight.sunlight;
+    paints.outside.color.copy(daylight.outside);
+    (scene.background as Color).copy(daylight.around);
+    scene.environmentIntensity = daylight.gloss;
+  });
   const { floor, thing } = usePointing(stage);
   const shape = (name: string) => (nodes[name] as Mesh).geometry;
   const pieces = useMemo(() => splitByShine((nodes.furniture as Mesh).geometry), [nodes]);
@@ -124,9 +147,8 @@ export function Kitchen({ stage }: { stage: Stage }) {
       <color attach="background" args={['#EFE4CF']} />
       <hemisphereLight args={['#FFF8EE', '#D8C3A2', 0.45]} />
       <directionalLight
+        ref={sun}
         position={SUN}
-        intensity={2.5}
-        color="#FFF1DF"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
@@ -139,7 +161,7 @@ export function Kitchen({ stage }: { stage: Stage }) {
         shadow-camera-near={2}
         shadow-camera-far={13}
       />
-      <Environment resolution={128} frames={1} environmentIntensity={0.62}>
+      <Environment resolution={128} frames={1}>
         <color attach="background" args={['#C9BCA6']} />
         <Lightformer form="rect" intensity={3.2} color="#FFF4E2" position={[-3, 4, 4]} scale={[4, 3, 1]} />
         <Lightformer form="rect" intensity={1.4} color="#DCE8FF" position={[4, 2, 2]} scale={[2, 4, 1]} />

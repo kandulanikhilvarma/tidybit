@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS, CHORE_IDS, type ChoreId } from '../src/game/chores';
-import { clockAt, mayEnd, planDay, type Cards } from '../src/game/day';
+import { clockAt, mayEnd, planDay, thanksFor, type Cards } from '../src/game/day';
 
 const withBuilt = (isBuilt: (id: ChoreId) => boolean) =>
   Object.fromEntries(CHORE_IDS.map((id) => [id, { ...CARDS[id], built: isBuilt(id) }])) as Cards;
@@ -123,5 +123,14 @@ describe('the clock', () => {
 
   it('never runs past the evening, however much is done', () => {
     for (const finished of [7, 12, 26]) expect(clockAt(finished)).toBe('21:00');
+  });
+});
+
+describe("June's thank-you", () => {
+  it('has something to say every evening, and not the same as the evening before', () => {
+    for (let day = 1; day <= 40; day++) {
+      expect(thanksFor(day)).toMatch(/\.$/);
+      expect(thanksFor(day + 1)).not.toBe(thanksFor(day));
+    }
   });
 });

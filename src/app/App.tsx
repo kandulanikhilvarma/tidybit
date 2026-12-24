@@ -5,11 +5,14 @@ import { NeutralToneMapping, PCFShadowMap } from 'three';
 import { FollowCamera } from '../camera/FollowCamera';
 import { KITS } from '../chores/kits';
 import { SmoothEdges } from '../camera/SmoothEdges';
+import { Tour } from '../camera/Tour';
+import { whenIs } from '../game/day';
 import { Hearing } from '../audio/Hearing';
 import { Bit } from '../robot/Bit';
-import { MOODS, type Mood } from '../robot/face';
 import { ChoreNote } from '../ui/ChoreNote';
 import { DayNote } from '../ui/DayNote';
+import { Evening } from '../ui/Evening';
+import { Morning } from '../ui/Morning';
 import { Notice } from '../ui/Notice';
 import { SettingsPanel } from '../ui/SettingsPanel';
 import { Title } from '../ui/Title';
@@ -17,23 +20,12 @@ import { Kitchen } from '../world/Kitchen';
 import { Catch, Opening } from './Opening';
 import { usePanel, type Stage } from './stage';
 
-const MOOD_NAMES: Record<Mood, string> = {
-  curious: 'Curious',
-  focused: 'Focused',
-  proud: 'Proud',
-  startled: 'Startled',
-  sleepy: 'Sleepy',
-  embarrassed: 'Embarrassed',
-  delighted: 'Delighted',
-  lowBattery: 'Low battery',
-};
-
 export function App({ stage }: { stage: Stage }) {
-  const { awake, ready, mood, drawerOpen, noting, settling } = usePanel();
+  const { awake, ready, time, save, drawerOpen, noting, settling } = usePanel();
   const [sharpness, setSharpness] = useState(() => Math.min(window.devicePixelRatio, 1.5));
 
   return (
-    <div className="page" data-awake={awake} data-ready={ready}>
+    <div className="page" data-awake={awake} data-ready={ready} data-time={time}>
       <Catch>
         <Canvas
           shadows={{ type: PCFShadowMap }}
@@ -53,14 +45,14 @@ export function App({ stage }: { stage: Stage }) {
             {KITS.map(({ id, Scene }) => <Scene key={id} stage={stage} />)}
             <Bit stage={stage} />
             <Hearing stage={stage} />
-            <FollowCamera motion={stage.motion} view={stage.view} title={!awake} />
+            {time === 'day' ? <FollowCamera motion={stage.motion} view={stage.view} title={!awake} /> : <Tour stage={stage} />}
             <SmoothEdges />
             <Opening stage={stage} />
           </Suspense>
         </Canvas>
       </Catch>
 
-      <header className="bar">
+      <header className="bar" inert={time !== 'day'}>
         {awake ? (
           <>
             <p className="touch"><b>Walk</b> tap the floor <b>Wipe</b> hold and drag</p>
@@ -71,7 +63,7 @@ export function App({ stage }: { stage: Stage }) {
         ) : (
           <>
             <p><b>June's house</b></p>
-            <p className="keys">Ten past ten</p>
+            <p className="keys">{whenIs(save)}</p>
             <p className="keys">A game about chores</p>
           </>
         )}
@@ -100,14 +92,8 @@ export function App({ stage }: { stage: Stage }) {
       {KITS.map(({ id, Hint }) => <Hint key={id} stage={stage} />)}
       <DayNote stage={stage} />
       <ChoreNote stage={stage} />
-
-      <nav className="moods" aria-label="Bit's mood" inert={!awake}>
-        {MOODS.map((name, i) => (
-          <button key={name} type="button" aria-pressed={name === mood} onClick={() => stage.setMood(name)}>
-            <kbd>{i + 1}</kbd> {MOOD_NAMES[name]}
-          </button>
-        ))}
-      </nav>
+      <Evening stage={stage} />
+      <Morning />
     </div>
   );
 }

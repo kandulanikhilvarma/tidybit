@@ -49,6 +49,14 @@ const NOTES = [
 /** Until every chore that has opened by then is built, because the day's own note may talk about any of them. */
 const PLAIN_NOTE = 'Any order you like.';
 
+const THANKS = [
+  'I came home, sat down, and there was nothing to do. Thank you, Bit.',
+  'Crumb has walked all over it already, so it must be good.',
+  'You would not believe how nice this is to walk into.',
+  'I did not lift a finger today. I could get used to it.',
+  'Good work. The house will keep until morning.',
+];
+
 /** What the day holds. It follows from the day alone, so a save needs no more than the number. */
 export function planDay(day: number, cards: Cards = CARDS): DayPlan {
   const built = CHORE_IDS.filter((id) => cards[id].built);
@@ -89,12 +97,21 @@ export function mayEnd({ chores, must }: DayPlan, done: Readonly<Partial<Record<
   return chores.filter(finished).length >= ENOUGH && must.every(finished);
 }
 
-const MORNING = 8 * 60 + 12;
-const EVENING = 21 * 60;
+/** What June says in the evening. */
+export const thanksFor = (day: number): string => THANKS[(day - 1) % THANKS.length]!;
+
+/** Minutes since midnight. */
+export const MORNING = 8 * 60 + 12;
+export const EVENING = 21 * 60;
 const PER_CHORE = 112;
 
-/** The time in the house. Only finished chores move it on. */
+/** The time in the house, in minutes since midnight. Only finished chores move it on. */
+export const minutesAt = (finished: number): number => Math.min(MORNING + finished * PER_CHORE, EVENING);
+
+/** The day and the time, as the title and June's note say it. */
+export const whenIs = ({ day, done }: { day: number; done: object }): string => `Day ${day}, ${clockAt(Object.keys(done).length)}`;
+
 export function clockAt(finished: number): string {
-  const minutes = Math.min(MORNING + finished * PER_CHORE, EVENING);
+  const minutes = minutesAt(finished);
   return [Math.floor(minutes / 60), minutes % 60].map((part) => String(part).padStart(2, '0')).join(':');
 }

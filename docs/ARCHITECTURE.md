@@ -64,7 +64,7 @@ flowchart LR
 | `src/world` | The place Bit stands in |
 | `src/game` | The lists of rooms and chores, the rules every chore shares, what a day holds, bolts and skills, and what a save looks like |
 | `src/chores` | One folder per chore: goals, rules, what only that chore draws, and the `kit.ts` that hands it to the game. `dirt.ts` and `stains.ts` are shared |
-| `src/ui` | Title, June's note, chore note, settings, notices about the save |
+| `src/ui` | Title, June's note, chore note, evening and morning, settings, notices about the save |
 | `art/blender` | Scripts that build the models |
 | `art/concepts` | Pictures of the models |
 | `public/assets` | Files the game downloads |
@@ -235,7 +235,7 @@ To add a chore:
 
 ## Days
 
-`src/game/day.ts` decides what a day holds. Nothing on the page uses it yet.
+`src/game/day.ts` decides what a day holds.
 
 - `planDay(day)` works the note out from the day number alone, with no chance in it, so a save only has to remember
   the number. It lists the chores that open that day, then the ones that have come up least.
@@ -245,9 +245,32 @@ To add a chore:
 - `mayEnd` lets a day end after any three chores on the note, once the named ones are done.
 - `clockAt` gives the time in the house. Only finished chores move it on, and it stops at 21:00.
 
+### Evening and morning
+
+`time` in the panel store says which part of the day it is, and `stage.endDay()` starts the way round:
+
+| `time` | What happens | Ends |
+| --- | --- | --- |
+| `day` | The player plays | "End the day" on June's note |
+| `dusk` | A curtain closes. Behind it the morning's mess is laid out, the camera takes a picture of it, and the room is put back as Bit left it | When both are drawn, about two seconds |
+| `tour` | The camera glides for 4 seconds while the picture slides away | By itself, or with any key or a tap |
+| `evening` | Stars, bolts and June's thank-you | "Good night" |
+| `dawn` | A curtain again, with the new day's number. The next mess is laid out behind it | After about two seconds |
+
+- The save is on the next day from the moment the day ends, before anything is shown. Closing the page during the
+  evening loses nothing, and a day another tab has already ended is refused like any other old write.
+- `camera/Tour.tsx` has the camera whenever it is not `day` and `FollowCamera` has it the rest of the time. The picture
+  is copied right after the room is drawn, because the browser forgets it at the end of the frame.
+- With less motion asked for, the camera stands still and the picture is swapped for the room after two seconds.
+- `world/daylight.ts` has the colours for five times of day and mixes the two nearest. 10:00 is the light the room was
+  baked in. The baked images stay the same: the paint multiplies them by a colour. The sun keeps its place, because
+  its shadows have to agree with the baked ones.
+- A foot further from Bit than any stride could leave it means Bit was put somewhere else, so `gait` moves it along
+  without a step.
+
 ## Bolts and skills
 
-`withChore` in `src/game/save.ts` adds both when a chore ends. Nothing on the page shows them yet.
+`withChore` in `src/game/save.ts` adds both when a chore ends. June's note and the evening show the bolts. Nothing shows the skills yet.
 
 - `src/game/bolts.ts`: a chore is worth 10 bolts for done, 15 with neat and 20 with flourish. Doing it again the same
   day pays only for stars that are new.
@@ -292,8 +315,9 @@ A save is one line of JSON under `tidybit.save` in the browser's own storage. It
 3. `Opening` marks the room as ready after three drawn frames. Only then can Bit be woken. Until the player
    does, it sends Bit sleepwalking between four spots. This is off for people who ask for less motion.
 4. If a model does not load or the browser cannot draw, `Catch` removes the room and the title offers to try again.
-5. `DayNote` lists every built chore and sends Bit to the one that is pressed. `ChoreNote` takes its place while Bit works.
-6. `settings` keeps volumes, sound and stars in the browser's own storage. Odd or missing values go back to the
+5. `DayNote` lists the day's chores and sends Bit to the one that is pressed. Once enough is done it can end the day.
+   `ChoreNote` takes its place while Bit works.
+6. Bit's moods are in the settings panel, and keys 1 to 8 pick them without opening it. `settings` keeps volumes, sound and stars in the browser's own storage. Odd or missing values go back to the
    start values, and the game plays on when storage is blocked.
 
 ## Sound
@@ -323,7 +347,7 @@ and so on. `buildSounds` takes any audio clock, so a tool can play the game into
 - Loops run all the time at zero volume. Chores send them the hand's speed on every frame.
 - The band and the clock on the wall are booked 0.6 s ahead by a timer that does not wait for frames, so music
   keeps time when drawing is slow.
-- `Hearing` counts the finished chores and tells the band how many may play.
+- `Hearing` counts the finished chores and tells the band how many may play. In the evening it is always all of them.
 - `score`, `texture` and `room` are plain arithmetic with a fixed seed. The same bar always comes out the same.
 
 The sound list and the rules behind it are in [AUDIO-BIBLE.md](AUDIO-BIBLE.md).

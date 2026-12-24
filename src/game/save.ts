@@ -82,3 +82,8 @@ export function withChore(save: Save, id: ChoreId, stars: number): Save {
     uses,
   };
 }
+
+/** The save on the next morning. What was finished today is counted already, in the bolts and the practice. */
+export function withNextDay(save: Save): Save {
+  return { ...save, turn: save.turn + 1, day: save.day + 1, done: {} };
+}

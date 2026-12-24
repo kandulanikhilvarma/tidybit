@@ -1,12 +1,24 @@
 import { useState, type CSSProperties } from 'react';
 import { usePanel, type Stage } from '../app/stage';
 import { CHANNELS, type Channel } from '../audio/mixer';
+import { MOODS, type Mood } from '../robot/face';
 
 const NAMES: Record<Channel, string> = { music: 'Music', effects: 'Effects', voice: "Bit's voice", ambience: 'Room' };
 
+const MOOD_NAMES: Record<Mood, string> = {
+  curious: 'Curious',
+  focused: 'Focused',
+  proud: 'Proud',
+  startled: 'Startled',
+  sleepy: 'Sleepy',
+  embarrassed: 'Embarrassed',
+  delighted: 'Delighted',
+  lowBattery: 'Low battery',
+};
+
 /** Everything the player can set. It is remembered in the browser. */
 export function SettingsPanel({ stage }: { stage: Stage }) {
-  const { settling, volumes, muted, stars } = usePanel();
+  const { awake, settling, volumes, muted, stars, mood } = usePanel();
 
   /** Music and the room can be heard already. The other two need something to judge them by. */
   const sample = (channel: Channel) => {
@@ -46,6 +58,15 @@ export function SettingsPanel({ stage }: { stage: Stage }) {
           </label>
         );
       })}
+      {awake && (
+        <div className="moods" role="group" aria-label="Bit's mood">
+          {MOODS.map((name, i) => (
+            <button key={name} type="button" aria-pressed={name === mood} onClick={() => stage.setMood(name)}>
+              <kbd>{i + 1}</kbd> {MOOD_NAMES[name]}
+            </button>
+          ))}
+        </div>
+      )}
       {/* Mounted afresh each time, so the question is never left open behind a closed panel. */}
       {settling && <StartOver onYes={stage.startOver} />}
     </section>

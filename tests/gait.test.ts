@@ -17,6 +17,15 @@ function simulate(input: (t: number) => MoveInput, seconds: number) {
   return frames;
 }
 
+const standsUnder = (f: ReturnType<typeof simulate>[number]) => {
+  for (const [foot, side] of [[f.left, 1], [f.right, -1]] as const) {
+    const homeX = f.m.x + Math.cos(f.m.yaw) * FOOT_SPREAD * side;
+    const homeZ = f.m.z - Math.sin(f.m.yaw) * FOOT_SPREAD * side;
+    expect(Math.hypot(foot.x - homeX, foot.z - homeZ)).toBeLessThan(0.03);
+    expect(foot.planted).toBe(true);
+  }
+};
+
 describe('walking feet', () => {
   const walk = simulate(() => ({ ...still, z: 1 }), 4);
 
@@ -55,15 +64,6 @@ describe('walking feet', () => {
 });
 
 describe('stopping and turning', () => {
-  const standsUnder = (f: ReturnType<typeof simulate>[number]) => {
-    for (const [foot, side] of [[f.left, 1], [f.right, -1]] as const) {
-      const homeX = f.m.x + Math.cos(f.m.yaw) * FOOT_SPREAD * side;
-      const homeZ = f.m.z - Math.sin(f.m.yaw) * FOOT_SPREAD * side;
-      expect(Math.hypot(foot.x - homeX, foot.z - homeZ)).toBeLessThan(0.03);
-      expect(foot.planted).toBe(true);
-    }
-  };
-
   it('brings both feet back under the body after a stop', () => {
     const frames = simulate((t) => (t < 1.5 ? { ...still, z: 1, jog: true } : still), 3);
     standsUnder(frames.at(-1)!);
@@ -72,6 +72,16 @@ describe('stopping and turning', () => {
   it('stands square again after reversing direction', () => {
     const frames = simulate((t) => ({ ...still, z: t < 1 ? 1 : t < 2 ? -1 : 0 }), 3.5);
     standsUnder(frames.at(-1)!);
+  });
+});
+
+describe('put somewhere else', () => {
+  it('has its feet under it at once, without a step being heard', () => {
+    const g = createGait();
+    const body = { ...createMotion(), x: -2, z: 1.5, yaw: 0 };
+    stepGait(g, body, FRAME);
+    standsUnder({ m: body, left: g.left, right: g.right, landed: 0 });
+    expect(g.landed).toEqual([]);
   });
 });
 

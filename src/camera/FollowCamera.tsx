@@ -49,6 +49,13 @@ const ROOM_LEFT = -2.3;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const within = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v));
 
+/** Turns the camera to a spot from this far away. */
+export function lookFrom(camera: PerspectiveCamera, at: { x: number; y: number; z: number }, yaw: number, pitch: number, distance: number) {
+  const flat = Math.cos(pitch) * distance;
+  camera.position.set(at.x - Math.sin(yaw) * flat, at.y + Math.sin(pitch) * distance, at.z - Math.cos(yaw) * flat);
+  camera.lookAt(at.x, at.y, at.z);
+}
+
 interface Props {
   motion: Motion;
   view: View;
@@ -118,9 +125,7 @@ export function FollowCamera({ motion, view, title }: Props) {
     const yaw = mix(view.yaw, Math.PI + at.side, at.lean);
     const pitch = mix(view.pitch, WORK.pitch, at.lean);
     const distance = mix(portrait ? 7.4 : 5.3, at.distance, at.lean);
-    const flat = Math.cos(pitch) * distance;
-    camera.position.set(at.x - Math.sin(yaw) * flat, at.y + Math.sin(pitch) * distance, at.z - Math.cos(yaw) * flat);
-    camera.lookAt(at.x, at.y, at.z);
+    lookFrom(camera, at, yaw, pitch, distance);
   });
   return null;
 }

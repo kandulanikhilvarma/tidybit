@@ -75,6 +75,8 @@ kbd {
   display: grid;
   gap: 10px;
   width: 300px;
+  max-height: calc(100dvh - 100% - 20px);
+  overflow-y: auto;
   padding: 14px 16px;
   border: var(--line);
   border-radius: 10px;
@@ -154,6 +156,7 @@ button.over:hover { text-decoration: underline; text-underline-offset: 3px; }
   background: var(--cream);
 }
 .pitch p { font: 600 20px/1.25 'Hanken Grotesk Variable', system-ui, sans-serif; }
+.pitch .when { margin-top: 6px; font: inherit; font-variant-numeric: tabular-nums; }
 
 .start {
   width: 100%;
@@ -176,30 +179,16 @@ button.over:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .page[data-awake='true'] .title { transform: translateY(110%); visibility: hidden; }
 
-.moods {
-  position: absolute;
-  inset: auto 0 0;
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  border-top: var(--line);
-  background: var(--cream);
-  transform: translateY(100%);
-  visibility: hidden;
-  transition: transform 0.5s 0.45s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s 0.45s;
-}
-.moods button { padding: 12px 8px; }
-.moods button + button { border-left: var(--line); }
+.moods { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-top: 10px; border-top: var(--line); }
+.moods button { padding: 4px 8px; border: var(--line); border-radius: 8px; font-size: 14px; text-align: left; }
 .moods button:hover { background: #e6dfcd; }
 .moods [aria-pressed='true'], .moods [aria-pressed='true']:hover { background: var(--ink); color: var(--cream); }
 .moods [aria-pressed='true'] kbd { border-color: var(--cream); }
-.moods :focus-visible { outline-offset: -4px; }
-
-.page[data-awake='true'] .moods { transform: none; visibility: visible; }
 
 .note {
   position: absolute;
   left: var(--gap);
-  bottom: 66px;
+  bottom: var(--gap);
   width: 330px;
   border: var(--line);
   border-radius: 10px;
@@ -263,10 +252,76 @@ button.over:hover { text-decoration: underline; text-underline-offset: 3px; }
 .today li button:enabled:hover { background: #e6dfcd; }
 .today li button:disabled { color: inherit; cursor: default; }
 .today li button:disabled b { text-decoration: line-through; }
-.today .earned { display: flex; grid-area: 1 / 2 / 3; }
+.earned { display: flex; }
+.today .earned { grid-area: 1 / 2 / 3; }
 .today .signed { padding: 8px 14px 10px; border-top: var(--line); }
 .today ul { padding: 0; }
+.count { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.today .count { padding: 0 14px 10px; }
+.today .end { width: 100%; padding: 12px 14px; border-top: var(--line); border-radius: 0 0 9px 9px; background: var(--persimmon); font: 700 17px/1.2 'Hanken Grotesk Variable', system-ui, sans-serif; text-align: left; }
+.today .end:hover { background: var(--ink); color: var(--cream); }
 .today :focus-visible { outline-offset: -3px; }
+
+/* The end of a day. Nothing else is on the screen then. */
+.bar { transition: transform 0.4s cubic-bezier(0.7, 0, 0.84, 0); }
+.page:not([data-time='day']) .bar { transform: translateY(-110%); }
+.page:not([data-time='day']) :is(.hint, .tag, .note) { visibility: hidden; opacity: 0; }
+
+.curtain, .tour { position: absolute; inset: 0; }
+.curtain {
+  display: grid;
+  place-items: center;
+  background: var(--cream);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0s 0.4s;
+}
+.curtain[data-shut='true'] { opacity: 1; visibility: visible; transition-delay: 0s; }
+.curtain[data-night='true'] { background: #232a4d; color: var(--cream); }
+.curtain p { font: 800 clamp(48px, 9vw, 128px)/1 'Hanken Grotesk Variable', system-ui, sans-serif; letter-spacing: -0.03em; }
+
+.tour { overflow: clip; }
+.tour[data-shown='false'] { visibility: hidden; }
+.tour figure { position: absolute; inset: 0; border-right: var(--line); transform-origin: 0 100%; }
+.tour[data-shown='true'] figure { animation: put-away 1.7s 0.9s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.tour canvas { display: block; width: 100%; height: 100%; }
+@keyframes put-away { to { transform: translateX(-106%) rotate(-5deg); visibility: hidden; } }
+@keyframes put-out { to { visibility: hidden; } }
+.caption {
+  position: absolute;
+  bottom: var(--gap);
+  left: var(--gap);
+  padding: 8px 14px;
+  border: var(--line);
+  border-radius: 10px;
+  background: var(--cream);
+  font: 700 20px/1.2 'Hanken Grotesk Variable', system-ui, sans-serif;
+}
+.caption.skip { right: var(--gap); left: auto; font: inherit; }
+
+.summary {
+  position: absolute;
+  top: 50%;
+  right: clamp(var(--gap), 7vw, 120px);
+  width: min(380px, calc(100% - 2 * var(--gap)));
+  max-height: calc(100% - 2 * var(--gap));
+  overflow-y: auto;
+  padding: 20px;
+  border: var(--line);
+  border-radius: 14px;
+  background: var(--cream);
+  transform: translateY(-50%);
+  animation: arrive 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes arrive { from { transform: translateY(calc(-50% + 40px)); opacity: 0; } }
+.summary h2 { font: 800 34px/1.1 'Hanken Grotesk Variable', system-ui, sans-serif; letter-spacing: -0.02em; }
+.summary ul { margin: 16px 0 12px; padding: 0; border-block: var(--line); list-style: none; }
+.summary li { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.summary li + li { border-top: var(--line); }
+.summary svg { width: 24px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.summary svg[data-earned='true'] { fill: var(--cobalt); }
+.thanks { margin-top: 14px; }
+.thanks b { display: block; }
 
 /* The dish rack stands where the note would be. */
 @media (min-width: 901px) {
@@ -283,11 +338,9 @@ button.over:hover { text-decoration: underline; text-underline-offset: 3px; }
   .title { flex-direction: column; align-items: stretch; }
   .title h1 { flex: none; }
   .pitch { width: 100%; }
-  .moods { grid-template-columns: repeat(4, 1fr); font-size: 13px; }
-  .moods button:nth-child(5) { border-left: 0; }
-  .moods button:nth-child(n + 5) { border-top: var(--line); }
-  .moods kbd { display: none; }
-  .note { right: 12px; bottom: 96px; left: 12px; width: auto; font-size: 13px; }
+  .summary { top: auto; right: var(--gap); bottom: var(--gap); transform: none; animation: none; }
+  .today .count { padding: 0 12px 6px; }
+  .note { right: 12px; bottom: 12px; left: 12px; width: auto; font-size: 13px; }
   .job { padding: 6px 12px; }
   .note:not(.today) ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 6px 12px 8px; }
   .note:not(.today) li { grid-template-columns: 20px 1fr; gap: 0 6px; align-content: start; padding: 0; }
@@ -301,6 +354,8 @@ button.over:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
   .page .eye { animation: none; }
-  .title, .moods, .note, .hint, .tag { transition: none; }
+  .title, .bar, .note, .hint, .tag { transition: none; }
+  .tour[data-shown='true'] figure { animation: put-out 0s 2s forwards; }
+  .summary { animation: none; }
   .note svg[data-earned='true'] { animation: none; }
 }
