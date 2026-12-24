@@ -13,7 +13,7 @@ import {
   type Mesh,
   type Texture,
 } from 'three';
-import type { Stage } from '../app/stage';
+import { usePanel, type Stage } from '../app/stage';
 import type { Dirt } from '../chores/dirt';
 import { createGrimePaint, Grime } from '../chores/counters/Grime';
 import { usePointing } from '../input/pointing';
@@ -158,6 +158,10 @@ export function Kitchen({ stage }: { stage: Stage }) {
         <planeGeometry args={[HALF_WIDTH * 2, HALF_DEPTH * 2]} />
       </mesh>
       <group {...thing}>
+        {/* June's notes on the fridge. Bit walks up to them as to anything else. */}
+        <mesh position={[-2.64, 0.95, -1.54]} visible={false} onPointerDown={() => usePanel.setState({ noting: usePanel.getState().awake })}>
+          <boxGeometry args={[0.38, 0.34, 0.06]} />
+        </mesh>
         {furniture.map(({ x, z, halfX, halfZ, low, high }) => (
           <mesh key={`${x},${z},${low}`} position={[x, (low + high) / 2, z]} visible={false}>
             <boxGeometry args={[halfX * 2, high - low, halfZ * 2]} />

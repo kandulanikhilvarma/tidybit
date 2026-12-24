@@ -33,6 +33,9 @@ flowchart LR
   breakfast --> Bit
   breakfast --> chore
   chore --> note[ui/ChoreNote]
+  chore --> day[ui/DayNote]
+  loading[app/loading] --> title[ui/Title]
+  opening[app/Opening] --> title
   chore --> hearing[audio/Hearing]
   hearing --> sounds
 ```
@@ -55,13 +58,13 @@ flowchart LR
 
 | Folder | Holds |
 | --- | --- |
-| `src/app` | Page shell, and the stage: the live state everything shares |
+| `src/app` | Page shell, loading, saved settings, and the stage: the live state everything shares |
 | `src/robot` | Bit |
 | `src/input`, `src/camera`, `src/audio` | Keys and clicks, camera, sounds made in code |
 | `src/world` | The place Bit stands in |
 | `src/game` | Rules every chore shares: when it is over, which stars it earned |
 | `src/chores` | One folder per chore: goals, rules, and what only that chore draws. `dirt.ts` and `stains.ts` are shared |
-| `src/ui` | Wordmark and chore note |
+| `src/ui` | Title, June's note, chore note, settings |
 | `art/blender` | Scripts that build the models |
 | `art/concepts` | Pictures of the models |
 | `public/assets` | Files the game downloads |
@@ -206,6 +209,20 @@ sound or the page.
 To add a chore, make `src/chores/<name>/rules.ts` with a `Chore` in it, create a run for it on the `Stage`, and
 test the rules in `tests`. Add its name to `Job` in
 `src/ui/progress.ts` and call `showProgress` every frame: the note shows whichever chore Bit is doing.
+Add the chore to `JOBS` there and to the list of what to begin in `DayNote.tsx`, and it appears on June's note.
+
+## Title, notes and settings
+
+1. `index.html` shows a line of plain text until the code is in.
+2. `app/loading` counts the bytes of the two models as they arrive and the title's button fills up with them.
+   The server does not say how long a packed file is, so the sizes are written down there. After a model is
+   rebuilt, a test fails until they are updated.
+3. `Opening` marks the room as ready after three drawn frames. Only then can Bit be woken. Until the player
+   does, it sends Bit sleepwalking between four spots. This is off for people who ask for less motion.
+4. If a model does not load or the browser cannot draw, `Catch` removes the room and the title offers to try again.
+5. `DayNote` lists every chore and sends Bit to the one that is pressed. `ChoreNote` takes its place while Bit works.
+6. `settings` keeps volumes, sound and stars in the browser's own storage. Odd or missing values go back to the
+   start values, and the game plays on when storage is blocked.
 
 ## Sound
 

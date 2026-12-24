@@ -1,6 +1,7 @@
 import { usePanel, type Stage } from '../app/stage';
 import { STARS, type Star } from '../game/stars';
 import { useProgress } from './progress';
+import { StarShape } from './StarShape';
 
 const STAR_NAMES: Record<Star, string> = { done: 'Done', neat: 'Neat', flourish: 'Flourish' };
 
@@ -22,10 +23,8 @@ export function ChoreNote({ stage }: { stage: Stage }) {
             const goal = chore.goals[star];
             const earned = i < stars;
             return (
-              <li key={star} data-earned={earned}>
-                <svg viewBox="0 0 24 24" role="img" aria-label={earned ? 'Earned' : 'Not yet'}>
-                  <path d="M12 2.8 14.8 8.7 21.2 9.5 16.5 13.9 17.7 20.3 12 17.2 6.3 20.3 7.5 13.9 2.8 9.5 9.2 8.7Z" />
-                </svg>
+              <li key={star}>
+                <StarShape earned={earned} label={earned ? 'Earned' : 'Not yet'} />
                 <b>{STAR_NAMES[star]}</b>
                 <span>{goal.says}{counts[i] && <i>{counts[i]}</i>}</span>
               </li>

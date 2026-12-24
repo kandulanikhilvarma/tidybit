@@ -11,8 +11,10 @@ who live there. It runs in the browser.
 
 **Where it is now:** Bit walks around the kitchen, wipes the worktops, washes the dishes and makes
 pancakes, for up to three stars each. A small band plays along and gains a player with each finished
-chore. The title screen and settings come next.
+chore. June's note lists what is left to do. A release check comes next.
 The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
+
+![The title screen: the word tidybit in heavy letters, with Bit asleep on its feet in the kitchen behind it](art/concepts/title.png)
 
 ![Bit wiping flour and jam off the worktop](art/concepts/wiping.png)
 
@@ -42,7 +44,8 @@ The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 | 1 to 8 | Moods |
 | T | Stars on or off |
 | M | Sound on or off |
-| V | Volume of music, effects, Bit's voice and the room |
+| N | June's note with the list of chores |
+| Esc | Settings: volumes, sound and stars. The browser remembers them |
 
 ## Run it
 

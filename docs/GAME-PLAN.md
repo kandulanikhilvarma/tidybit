@@ -231,7 +231,7 @@ Both fonts are free alternatives to ABC Diatype. Their licences are confirmed be
 | Use hands | Left click and move | Right trigger and stick | Drag on the object |
 | Grab or drop | E | A | Tap |
 | Hop | Space | B | Button |
-| Note | Tab | Y | Tap the note |
+| Note | N | Y | Tap the note |
 
 **Comfort:** remappable keys, hold or toggle, one-handed mode, reduced motion, larger text, colour-blind safe hints, sound captions.
 

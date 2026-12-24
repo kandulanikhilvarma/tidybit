@@ -22,6 +22,8 @@ const HEIGHT = 0.98;
 /** How far from the middle of the room the camera goes along with Bit. It stops short to keep the room in frame. */
 const LEASH = { x: 1.1, z: 0.8 };
 const LEASH_PORTRAIT = { x: 2.4, z: 0.8 };
+/** On the title it nearly stands still, so Bit can wander behind the letters. */
+const LEASH_TITLE = { x: 0.3, z: 0.2 };
 /** Leaning in over the worktop, from the side of the working hand so that Bit is not in the way. */
 const WORK = { pitch: 0.6, side: 0.62, z: -1.68 };
 /**
@@ -87,7 +89,7 @@ export function FollowCamera({ motion, view, title }: Props) {
       width,
       height,
     );
-    const leash = portrait ? LEASH_PORTRAIT : LEASH;
+    const leash = portrait ? LEASH_PORTRAIT : title ? LEASH_TITLE : LEASH;
     const { work } = view;
     const at = now.current;
     if (work) at.lens = work.close ? (portrait ? CLOSE_NARROW : CLOSE_WIDE)[work.close] : portrait ? WORK_NARROW : WORK_WIDE;

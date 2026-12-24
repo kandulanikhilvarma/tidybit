@@ -4,8 +4,9 @@ import { CHANNELS, type Channel } from '../audio/mixer';
 
 const NAMES: Record<Channel, string> = { music: 'Music', effects: 'Effects', voice: "Bit's voice", ambience: 'Room' };
 
-export function VolumePanel({ stage }: { stage: Stage }) {
-  const { mixing, volumes } = usePanel();
+/** Everything the player can set. It is remembered in the browser. */
+export function SettingsPanel({ stage }: { stage: Stage }) {
+  const { settling, volumes, muted, stars } = usePanel();
 
   /** Music and the room can be heard already. The other two need something to judge them by. */
   const sample = (channel: Channel) => {
@@ -14,7 +15,13 @@ export function VolumePanel({ stage }: { stage: Stage }) {
   };
 
   return (
-    <section id="volumes" className="volumes" aria-label="Volume" hidden={!mixing}>
+    <section id="settings" className="settings" aria-label="Settings" hidden={!settling}>
+      <button type="button" role="switch" aria-checked={stars} onClick={stage.toggleStars}>
+        <span>Stars and goals</span> <kbd>T</kbd>
+      </button>
+      <button type="button" role="switch" aria-checked={!muted} onClick={stage.toggleMute}>
+        <span>Sound</span> <kbd>M</kbd>
+      </button>
       {CHANNELS.map((channel) => {
         const percent = Math.round(volumes[channel] * 100);
         return (

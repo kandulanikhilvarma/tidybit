@@ -196,6 +196,7 @@ export function Bit({ stage }: { stage: Stage }) {
     if (driven) stage.errand = null;
     const { errand } = stage;
     const way = errand && follow(errand.route, m);
+    const pace = errand?.pace ?? 1;
     const wiping = errand && !way ? errand.wipe : null;
     const working = Boolean(errand?.job && !way);
     if (wiping) {
@@ -226,8 +227,8 @@ export function Bit({ stage }: { stage: Stage }) {
       ? shuffle(m, errand!.touch!, s.wipeHand!)
       : working ? sidle(m, stage.bench.stand, (m.x - stage.bench.x) * 0.45) : null;
     const input = steps ? { ...steps, jog: false, hop: keys.hop } : {
-      x: way ? way.x : aheadX * keys.forward - aheadZ * keys.right,
-      z: way ? way.z : aheadZ * keys.forward + aheadX * keys.right,
+      x: way ? way.x * pace : aheadX * keys.forward - aheadZ * keys.right,
+      z: way ? way.z * pace : aheadZ * keys.forward + aheadX * keys.right,
       jog: keys.jog,
       hop: keys.hop,
     };

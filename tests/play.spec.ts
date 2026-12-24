@@ -101,6 +101,18 @@ test('hops and lands', async ({ page }) => {
   await expect.poll(async () => (await bit(page)).y).toBe(0);
 });
 
+test('hops on Space after a click on a button, and presses a button reached with Tab', async ({ page }) => {
+  const drawer = page.getByRole('button', { name: 'Drawer' });
+  await drawer.click();
+  await page.keyboard.down('Space');
+  await expect.poll(async () => (await bit(page)).y).toBeGreaterThan(0.03);
+  await page.keyboard.up('Space');
+  await expect(drawer).toHaveAttribute('aria-pressed', 'true');
+  await drawer.focus();
+  await page.keyboard.press('Space');
+  await expect(drawer).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('stops when the window loses focus with a key held', async ({ page }) => {
   await page.keyboard.down('KeyW');
   await page.waitForTimeout(500);
@@ -261,7 +273,9 @@ test('counts a press as one wipe, and only when grime comes off', async ({ page 
 
 test('hides stars and goals when they are switched off', async ({ page }) => {
   await page.keyboard.press('KeyT');
-  await expect(page.getByRole('button', { name: 'Stars off' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('switch', { name: 'Stars and goals' })).not.toBeChecked();
+  await page.keyboard.press('Escape');
   await cleanTo(page, 0.95);
   const note = page.getByRole('complementary', { name: 'Chore' });
   await expect(note.getByText('All clean')).toBeVisible();
@@ -299,8 +313,8 @@ const loudness = (page: Page) =>
 test('plays music, and each volume slider turns its own sounds down', async ({ page }) => {
   await page.waitForTimeout(1200);
   expect(await loudness(page)).toBeGreaterThan(0.02);
-  await page.keyboard.press('KeyV');
-  const panel = page.getByRole('region', { name: 'Volume' });
+  await page.keyboard.press('Escape');
+  const panel = page.getByRole('region', { name: 'Settings' });
   await expect(panel).toBeVisible();
   await panel.getByRole('slider', { name: 'Music' }).fill('0');
   await panel.getByRole('slider', { name: 'Room' }).fill('0');
@@ -309,12 +323,12 @@ test('plays music, and each volume slider turns its own sounds down', async ({ p
   expect(await loudness(page)).toBeLessThan(0.001);
   const [voice] = await Promise.all([loudness(page), page.evaluate(() => window.stage.setMood('proud'))]);
   expect(voice).toBeGreaterThan(0.05);
-  await page.keyboard.press('KeyV');
+  await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 });
 
 test('moves a slider with the arrow keys and not Bit', async ({ page }) => {
-  await page.keyboard.press('KeyV');
+  await page.keyboard.press('Escape');
   const slider = page.getByRole('slider', { name: 'Music' });
   const [from, before] = [await bit(page), Number(await slider.inputValue())];
   await slider.focus();
@@ -337,6 +351,49 @@ test('brings one more player into the band for each finished chore', async ({ pa
   await expect(band).toHaveAttribute('data-band', '2');
   await page.keyboard.press('KeyR');
   await expect(band).toHaveAttribute('data-band', '1');
+});
+
+test("sends Bit to a chore from June's note and ticks it off", async ({ page }) => {
+  const note = page.getByRole('complementary', { name: "June's note" });
+  await expect(note).toBeVisible();
+  await expect(note.getByRole('listitem')).toHaveCount(3);
+  await note.getByRole('button', { name: 'Wash the dishes' }).click();
+  await expect(page.getByRole('complementary', { name: 'Chore' })).toContainText('Wash the dishes', { timeout: 15_000 });
+  await expect(note).toBeHidden();
+
+  await page.evaluate(() => {
+    window.stage.errand = null;
+    for (let z = -2.2; z < -1.6; z += 0.04) window.stage.dirt.wipe(-3, z, 3, z, 0.05, 99);
+  });
+  await expect(note).toBeVisible({ timeout: 15_000 });
+  await expect(note.getByRole('button', { name: 'Wipe the worktops' })).toBeDisabled();
+  await expect(note).toContainText('All clean');
+  await page.keyboard.press('KeyN');
+  await expect(note).toBeHidden();
+});
+
+test('goes to the worst of the mess, clear of it', async ({ page }) => {
+  const [worst] = await page.evaluate(() => window.stage.dirt.heaps());
+  await page.getByRole('button', { name: 'Wipe the worktops' }).click();
+  await expect.poll(async () => (await bit(page)).z, { timeout: 15_000 }).toBeLessThan(-1.2);
+  await expect.poll(async () => (await bit(page)).speed).toBeLessThan(0.05);
+  expect(Math.abs((await bit(page)).x - worst!.x)).toBeLessThan(0.9);
+  await expect(page.getByText('Hold and drag to wipe')).toHaveAttribute('data-shown', 'true');
+});
+
+test('remembers the settings after a reload', async ({ page }) => {
+  await page.keyboard.press('Escape');
+  await page.getByRole('slider', { name: 'Music' }).fill('25');
+  await page.getByRole('switch', { name: 'Stars and goals' }).click();
+  await page.keyboard.press('KeyM');
+  await page.reload();
+  // The settings open on the title too, and do not wake Bit.
+  await page.getByRole('button', { name: 'Wake Bit' }).waitFor();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('slider', { name: 'Music' })).toHaveValue('25');
+  await expect(page.getByRole('switch', { name: 'Stars and goals' })).not.toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Sound' })).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Wake Bit' })).toBeVisible();
 });
 
 test('shows every mood and opens the drawer', async ({ page }) => {
@@ -505,7 +562,7 @@ test.describe('breakfast', () => {
     const tag = page.locator('.tag[data-job=breakfast]');
     await expect(tag).toHaveAttribute('data-shown', 'true');
     await start(page);
-    await expect(page.locator('.note')).toContainText('0 of 2 eggs cracked');
+    await expect(page.getByRole('complementary', { name: 'Chore' })).toContainText('0 of 2 eggs cracked');
     await crack(page);
     await whisk(page);
     await pour(page);
@@ -520,7 +577,7 @@ test.describe('breakfast', () => {
     await page.mouse.click(...await spotAt(page, 1.83, 0.93, -1.8));
     await page.waitForFunction(() => window.stage.breakfast.work.served === 1);
     expect(await page.evaluate(() => window.stage.breakfast.work)).toMatchObject({ served: 1, pale: 0, burnt: 0 });
-    await expect(page.locator('.note')).toContainText('1 of 3 pancakes made');
+    await expect(page.getByRole('complementary', { name: 'Chore' })).toContainText('1 of 3 pancakes made');
     const { calls, triangles } = await page.evaluate(() => window.stage.renderer!.info.render);
     expect(calls).toBeLessThanOrEqual(150);
     expect(triangles).toBeLessThanOrEqual(250_000);
@@ -554,5 +611,41 @@ test.describe('breakfast', () => {
     });
     expect(head).toBeGreaterThan(40);
     expect(plate).toBeLessThan(390);
+  });
+});
+
+/** These start before Bit is woken, so they load the page themselves. */
+test.describe('title', () => {
+  test('shows how far the kitchen has loaded, and only then lets Bit wake', async ({ page }) => {
+    let open = () => {};
+    const gate = new Promise<void>((resolve) => { open = resolve; });
+    await page.route('**/kitchen.glb', async (route) => { await gate; await route.continue(); });
+    await page.reload();
+    const loading = page.getByRole('button', { name: 'Opening the kitchen' });
+    await expect(loading).toBeDisabled();
+    // The robot is in and the room is not.
+    await expect.poll(() => page.getByRole('progressbar').evaluate((bar: HTMLProgressElement) => bar.value)).toBeCloseTo(0.396, 2);
+    await page.keyboard.press('KeyW');
+    await expect(loading).toBeVisible();
+    open();
+    await expect(page.getByRole('button', { name: 'Wake Bit' })).toBeEnabled();
+  });
+
+  test('says so when the kitchen cannot be loaded', async ({ page }) => {
+    await page.route('**/kitchen.glb', (route) => route.abort());
+    await page.reload();
+    await expect(page.getByRole('alert')).toContainText('The kitchen did not open');
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    // The failed request and the error it causes are the point of this test.
+    problems = [];
+  });
+
+  test('lets Bit sleepwalk, and a click on the room only wakes it', async ({ page }) => {
+    await page.reload();
+    await page.getByRole('button', { name: 'Wake Bit' }).waitFor();
+    await expect.poll(async () => { const { x, z } = await bit(page); return Math.hypot(x, z); }, { timeout: 15_000 }).toBeGreaterThan(0.5);
+    await page.mouse.click(700, 500);
+    await expect(page.getByRole('navigation', { name: "Bit's mood" })).toBeVisible();
+    expect(await page.evaluate(() => window.stage.errand)).toBeNull();
   });
 });

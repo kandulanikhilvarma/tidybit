@@ -1,6 +1,6 @@
 import { Vector3, type Camera, type Scene, type WebGLRenderer } from 'three';
 import { create } from 'zustand';
-import { START_VOLUMES, type Channel, type Volumes } from '../audio/mixer';
+import { CHANNELS, type Channel } from '../audio/mixer';
 import { createSounds, type LiveSounds } from '../audio/sounds';
 import { HOME_YAW, type Close, type View } from '../camera/FollowCamera';
 import { createBreakfast } from '../chores/counters/breakfast';
@@ -11,6 +11,7 @@ import { COUNTERS, type CounterWork } from '../chores/counters/rules';
 import { DISHES, type DishWork } from '../chores/dishes/rules';
 import { createWashing, type Washing } from '../chores/dishes/washing';
 import { createRun, type Run } from '../game/chore';
+import { loadSettings, saveSettings, START_SETTINGS, type Settings } from './settings';
 import { createKeyboard, type Keyboard } from '../input/keyboard';
 import { MOODS, type Mood } from '../robot/face';
 import type { Side } from '../robot/gait';
@@ -20,27 +21,30 @@ import { COUNTER_STAND, handFor, standFor } from '../robot/wiping';
 import type { Dirt } from '../chores/dirt';
 import type { Stretch } from '../world/worktop';
 
-interface Panel {
+interface Panel extends Settings {
+  /** The room has been drawn and Bit can be woken. */
+  ready: boolean;
+  /** The room could not be loaded or drawn. */
+  failed: boolean;
   awake: boolean;
   mood: Mood;
   drawerOpen: boolean;
-  muted: boolean;
-  volumes: Volumes;
-  /** The volume sliders are showing. */
-  mixing: boolean;
-  /** Stars and their goals are for those who want them. */
-  stars: boolean;
+  /** June's note is up. */
+  noting: boolean;
+  /** The settings are showing. */
+  settling: boolean;
 }
 
 /** The few things the page shows. Everything that changes per frame lives on the stage instead. */
 export const usePanel = create<Panel>(() => ({
+  ...START_SETTINGS,
+  ready: false,
+  failed: false,
   awake: false,
   mood: 'curious',
   drawerOpen: false,
-  muted: false,
-  volumes: START_VOLUMES,
-  mixing: false,
-  stars: true,
+  noting: false,
+  settling: false,
 }));
 
 export interface Errand {
@@ -51,6 +55,8 @@ export interface Errand {
   wipe: Stretch | null;
   /** A job that says itself where Bit stands and what its hands do. It lasts until Bit is sent away. */
   job?: 'dishes' | 'breakfast';
+  /** How fast to go, as a share of the usual walk. */
+  pace?: number;
 }
 
 /** Something for a hand to do. A chore fills it in and Bit's arm follows. */
@@ -102,13 +108,16 @@ export interface Stage {
   wake(): void;
   send(to: Vector3, touch: boolean): void;
   wipe(at: Vector3, stretch: Stretch): void;
+  /** Goes to the worst of the mess on the worktops. */
+  tidy(): void;
   wash(): void;
   cook(): void;
   newMess(): void;
   setMood(mood: Mood): void;
   toggleDrawer(): void;
   toggleMute(): void;
-  toggleMixer(): void;
+  toggleNote(): void;
+  toggleSettings(): void;
   setVolume(channel: Channel, volume: number): void;
   toggleStars(): void;
 }
@@ -152,32 +161,42 @@ export function createStage(boxes: readonly Box[]): Stage {
     scene: null,
     camera: null,
     wake() {
-      if (usePanel.getState().awake) return;
-      usePanel.setState({ awake: true });
+      const { awake, ready } = usePanel.getState();
+      if (awake || !ready) return;
+      stage.errand = null;
+      usePanel.setState({ awake: true, noting: true });
       void sounds.wake().then(() => sounds.say('curious'));
     },
     send(to, touch) {
+      if (asleep()) return;
       const near = Math.hypot(to.x - stage.motion.x, to.z - stage.motion.z) < ARM_REACH;
       stage.errand = {
-        route: touch && near ? [] : findRoute(stage.motion, to, BODY_RADIUS, boxes),
+        route: touch && near ? [] : routeTo(to),
         touch: touch ? to.clone() : null,
         wipe: null,
       };
     },
     wipe(at, stretch) {
+      if (asleep()) return;
       const { motion } = stage;
       const stand = standFor(at.x, handFor(at.x, null));
       const near = Math.abs(motion.z - COUNTER_STAND) < 0.3 && Math.abs(motion.x - stand.x) < 0.9;
       stage.errand = {
-        route: near ? [] : findRoute(motion, stand, BODY_RADIUS, boxes),
+        route: near ? [] : routeTo(stand),
         touch: at.clone(),
         wipe: stretch,
       };
     },
+    tidy() {
+      const [worst] = stage.dirt.heaps();
+      if (worst && !asleep()) stage.errand = { route: routeTo(standFor(worst.x, handFor(worst.x, null))), touch: null, wipe: null };
+    },
     wash() {
+      if (asleep()) return;
       if (stage.errand?.job !== 'dishes' && stage.washing.next) start('dishes', WASH_STAND);
     },
     cook() {
+      if (asleep()) return;
       const { next } = stage.cooking;
       if (stage.errand?.job !== 'breakfast' && next) start('breakfast', COOK_STANDS[next]);
     },
@@ -202,36 +221,56 @@ export function createStage(boxes: readonly Box[]): Stage {
       const muted = !usePanel.getState().muted;
       usePanel.setState({ muted });
       sounds.mute(muted);
+      saveSettings(usePanel.getState());
     },
-    toggleMixer() {
-      usePanel.setState(({ mixing }) => ({ mixing: !mixing }));
+    toggleNote() {
+      usePanel.setState(({ noting }) => ({ noting: !noting }));
+    },
+    toggleSettings() {
+      usePanel.setState(({ settling }) => ({ settling: !settling }));
     },
     setVolume(channel, volume) {
       usePanel.setState(({ volumes }) => ({ volumes: { ...volumes, [channel]: volume } }));
       sounds.setVolume(channel, volume);
+      saveSettings(usePanel.getState());
     },
     toggleStars() {
       usePanel.setState(({ stars }) => ({ stars: !stars }));
+      saveSettings(usePanel.getState());
     },
   };
+
+  const settings = loadSettings();
+  usePanel.setState(settings);
+  sounds.mute(settings.muted);
+  for (const channel of CHANNELS) sounds.setVolume(channel, settings.volumes[channel]);
+
+  const routeTo = (to: Spot) => findRoute(stage.motion, to, BODY_RADIUS, boxes);
+
+  /** On the title, touching the room wakes Bit and does no more than that. */
+  function asleep() {
+    if (usePanel.getState().awake) return false;
+    stage.wake();
+    return true;
+  }
 
   function start(job: NonNullable<Errand['job']>, x: number) {
     const { motion } = stage;
     const near = Math.abs(motion.z - COUNTER_STAND) < 0.3 && Math.abs(motion.x - x) < 0.9;
-    const route = near ? [] : findRoute(motion, { x, z: COUNTER_STAND }, BODY_RADIUS, boxes);
+    const route = near ? [] : routeTo({ x, z: COUNTER_STAND });
     stage.bench.stand = x;
     stage.errand = { route, touch: null, wipe: null, job };
   }
 
   function press(code: string) {
     if (code === 'Tab') return;
-    stage.wake();
+    if (code === 'Escape') return stage.toggleSettings();
+    if (code === 'KeyM') return stage.toggleMute();
+    if (!usePanel.getState().awake) return stage.wake();
     if (code === 'KeyE') stage.toggleDrawer();
-    if (code === 'KeyM') stage.toggleMute();
     if (code === 'KeyR') stage.newMess();
     if (code === 'KeyT') stage.toggleStars();
-    if (code === 'KeyV') stage.toggleMixer();
-    if (code === 'Escape') usePanel.setState({ mixing: false });
+    if (code === 'KeyN') stage.toggleNote();
     const mood = code.startsWith('Digit') ? MOODS[Number(code.slice(5)) - 1] : undefined;
     if (mood) stage.setMood(mood);
   }
