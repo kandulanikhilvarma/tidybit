@@ -5,6 +5,8 @@ import { createSounds, type LiveSounds } from '../audio/sounds';
 import { HOME_YAW, type Close, type View } from '../camera/FollowCamera';
 import type { Built, BuiltId, Kit } from '../chores/kit';
 import { createRun, type Run } from '../game/chore';
+import { NEW_SAVE, withChore, type Save } from '../game/save';
+import { keep, load } from './keep';
 import { loadSettings, saveSettings, START_SETTINGS, type Settings } from './settings';
 import { createKeyboard, type Keyboard } from '../input/keyboard';
 import { MOODS, type Mood } from '../robot/face';
@@ -13,6 +15,9 @@ import { BODY_RADIUS, createMotion, type Box, type Motion } from '../robot/motio
 import { findRoute, type Spot } from '../robot/route';
 import { COUNTER_STAND, handFor, standFor } from '../robot/wiping';
 import type { Stretch } from '../world/worktop';
+
+/** What can go wrong with the save, for the player to know about. */
+export type Problem = 'damaged' | 'newer' | 'blocked' | 'older';
 
 interface Panel extends Settings {
   /** The room has been drawn and Bit can be woken. */
@@ -26,6 +31,8 @@ interface Panel extends Settings {
   noting: boolean;
   /** The settings are showing. */
   settling: boolean;
+  /** Something about the save that the player has not closed yet. */
+  problem: Problem | null;
 }
 
 /** The few things the page shows. Everything that changes per frame lives on the stage instead. */
@@ -38,6 +45,7 @@ export const usePanel = create<Panel>(() => ({
   drawerOpen: false,
   noting: false,
   settling: false,
+  problem: null,
 }));
 
 export interface Errand {
@@ -106,6 +114,9 @@ export interface Stage {
   /** The way round the furniture from where Bit is. */
   routeTo(to: Spot): Spot[];
   newMess(): void;
+  /** Forgets everything the player has done. The settings stay. */
+  startOver(): void;
+  closeNotice(): void;
   setMood(mood: Mood): void;
   toggleDrawer(): void;
   toggleMute(): void;
@@ -120,7 +131,11 @@ const ARM_REACH = 0.95;
 
 export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage {
   const sounds = createSounds();
-  const runs = Object.fromEntries(kits.map(({ id, rules }) => [id, createRun(rules)])) as Stage['runs'];
+  const loaded = load();
+  let { save } = loaded;
+  const runs = Object.fromEntries(
+    kits.map(({ id, rules }) => [id, createRun(rules, (stars) => write(withChore(save, id, stars)))]),
+  ) as Stage['runs'];
   const things = Object.fromEntries(kits.map(({ id, lay }) => [id, lay(() => runs[id].work)])) as Stage['things'];
 
   const stage: Stage = {
@@ -192,6 +207,16 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
         runs[id].restart();
       }
     },
+    startOver() {
+      // The turn goes on counting, so that a tab left open cannot bring the old game back.
+      if (!write({ ...NEW_SAVE, turn: save.turn + 1 })) return;
+      stage.errand = null;
+      stage.newMess();
+      usePanel.setState({ settling: false, noting: true });
+    },
+    closeNotice() {
+      usePanel.setState({ problem: null });
+    },
     setMood(mood) {
       usePanel.setState({ mood });
       sounds.say(mood);
@@ -228,6 +253,30 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
   usePanel.setState(settings);
   sounds.mute(settings.muted);
   for (const channel of CHANNELS) sounds.setVolume(channel, settings.volumes[channel]);
+
+  if (loaded.trouble !== 'none') usePanel.setState({ problem: loaded.trouble });
+  let toldBlocked = loaded.trouble === 'blocked';
+  for (const kit of kits) {
+    const stars = save.done[kit.id];
+    if (!stars) continue;
+    runs[kit.id].resume(stars);
+    kit.finish(things[kit.id]);
+  }
+
+  /** The only place that saves. Says whether the game goes on from the new save. */
+  function write(next: Save): boolean {
+    const result = keep(next);
+    if (result === 'older') {
+      usePanel.setState({ problem: 'older' });
+      return false;
+    }
+    save = next;
+    if (result === 'blocked' && !toldBlocked) {
+      toldBlocked = true;
+      usePanel.setState({ problem: 'blocked' });
+    }
+    return true;
+  }
 
   function routeTo(to: Spot) {
     return findRoute(stage.motion, to, BODY_RADIUS, boxes);

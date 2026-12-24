@@ -58,7 +58,9 @@ test('walks, jogs faster, and stops when the key is let go', async ({ page }) =>
 test('walks straight across the screen while D is held', async ({ page }) => {
   const view = await page.evaluate(() => window.stage.view.yaw);
   await page.keyboard.down('KeyD');
-  await page.waitForTimeout(500);
+  await expect.poll(async () => (await bit(page)).speed).toBeGreaterThan(0.5);
+  // Bit turns while setting off, and takes longer over it on a slow computer.
+  await page.waitForFunction(() => Math.abs(window.stage.motion.yawRate) < 0.02);
   const heading = await page.evaluate(() => window.stage.motion.yaw);
   await page.waitForTimeout(700);
   const later = await page.evaluate(() => ({ heading: window.stage.motion.yaw, view: window.stage.view.yaw }));
@@ -622,6 +624,113 @@ test.describe('breakfast', () => {
     });
     expect(head).toBeGreaterThan(40);
     expect(plate).toBeLessThan(390);
+  });
+});
+
+test.describe('the save', () => {
+  const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('tidybit.save') ?? 'null'));
+  const cleanWorktops = (page: Page) => page.evaluate(() => {
+    for (let z = -2.2; z < -1.6; z += 0.04) window.stage.things.counters.wipe(-3, z, 3, z, 0.05, 99);
+  });
+  const comeBack = async (page: Page) => {
+    await page.reload();
+    await page.getByRole('button', { name: 'Wake Bit' }).click();
+  };
+  const listed = (page: Page, name: string) => page.getByRole('complementary', { name: "June's note" }).getByRole('button', { name });
+  const notice = (page: Page) => page.getByRole('alert');
+
+  test('keeps a finished chore, and only starts the one in hand again', async ({ page }) => {
+    test.slow();
+    await cleanWorktops(page);
+    await expect(listed(page, 'Wipe the worktops')).toBeDisabled();
+    const after = await saved(page);
+    expect(after).toMatchObject({ turn: 1, day: 1, done: { counters: 3 } });
+    // An egg cracked into the bowl is work in hand. It writes nothing.
+    await page.evaluate(() => window.stage.begin('breakfast'));
+    await page.waitForFunction(() => window.stage.things.breakfast.phase === 'crack', null, { timeout: 15_000 });
+    await page.mouse.move(700, 480);
+    for (let i = 0; i < 2; i++) await page.mouse.click(700, 480, { delay: 80 });
+    await page.waitForFunction(() => window.stage.things.breakfast.cracked === 1);
+    expect(await saved(page)).toEqual(after);
+
+    await comeBack(page);
+    await expect(listed(page, 'Wipe the worktops')).toBeDisabled();
+    await expect(listed(page, 'Wipe the worktops').getByRole('img', { name: '3 of 3 stars' })).toBeVisible();
+    await expect(listed(page, 'Make breakfast')).toBeEnabled();
+    expect(await clean(page)).toBe(1);
+    expect(await page.evaluate(() => window.stage.things.breakfast.cracked)).toBe(0);
+    await expect(notice(page)).toBeHidden();
+    // Coming back is not progress, and neither is a new mess.
+    await page.keyboard.press('KeyR');
+    await expect(listed(page, 'Wipe the worktops')).toBeEnabled();
+    expect(await saved(page)).toEqual(after);
+  });
+
+  test('does not write over another tab that is further along', async ({ page }) => {
+    // What the other tab leaves behind when it finishes the dishes first.
+    const theirs = { version: 1, turn: 1, done: { dishes: 2 } };
+    await page.evaluate((save) => localStorage.setItem('tidybit.save', JSON.stringify(save)), theirs);
+    await cleanWorktops(page);
+    await expect(notice(page)).toContainText('open somewhere else');
+    expect(await saved(page)).toEqual(theirs);
+    await notice(page).getByRole('button', { name: 'Load that progress' }).click();
+    await page.getByRole('button', { name: 'Wake Bit' }).click();
+    await expect(listed(page, 'Wash the dishes')).toBeDisabled();
+    await expect(listed(page, 'Wipe the worktops')).toBeEnabled();
+    await expect(notice(page)).toBeHidden();
+  });
+
+  test('plays on when the browser stores nothing, and says so once', async ({ page }) => {
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full'); }; });
+    await cleanWorktops(page);
+    await expect(listed(page, 'Wipe the worktops')).toBeDisabled();
+    await expect(notice(page)).toContainText('does not let tidybit save');
+    await notice(page).getByRole('button', { name: 'Close' }).click();
+    await page.keyboard.press('KeyR');
+    await expect(listed(page, 'Wipe the worktops')).toBeEnabled();
+    await cleanWorktops(page);
+    await expect(listed(page, 'Wipe the worktops')).toBeDisabled();
+    await expect(notice(page)).toBeHidden();
+  });
+
+  test('says so when the save is damaged, and keeps the old text', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('tidybit.save', '{"version":1,"turn":12,"do'));
+    await page.reload();
+    await expect(notice(page)).toContainText('could not be read');
+    await page.getByRole('button', { name: 'Wake Bit' }).click();
+    await expect(listed(page, 'Wipe the worktops')).toBeEnabled();
+    expect(await page.evaluate(() => localStorage.getItem('tidybit.save.old'))).toBe('{"version":1,"turn":12,"do');
+  });
+
+  test('starts over from the settings, and asks first', async ({ page }) => {
+    await cleanWorktops(page);
+    await expect(listed(page, 'Wipe the worktops')).toBeDisabled();
+    const settings = page.getByRole('region', { name: 'Settings' });
+    await page.keyboard.press('Escape');
+    await settings.getByRole('button', { name: 'Start over' }).click();
+    await expect(settings).toContainText('cannot be undone');
+    await settings.getByRole('button', { name: 'Keep playing' }).click();
+    expect(await saved(page)).toMatchObject({ turn: 1, done: { counters: 3 } });
+    await settings.getByRole('button', { name: 'Start over' }).click();
+    await settings.getByRole('button', { name: 'Start over' }).click();
+    await expect(settings).toBeHidden();
+    await expect(listed(page, 'Wipe the worktops')).toBeEnabled();
+    expect(await clean(page)).toBe(0);
+    expect(await saved(page)).toMatchObject({ turn: 2, done: {} });
+  });
+
+  test('does not start over when another tab is further along, and says so on a phone too', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const theirs = { version: 1, turn: 5, done: { dishes: 2 } };
+    await page.evaluate((save) => localStorage.setItem('tidybit.save', JSON.stringify(save)), theirs);
+    await page.keyboard.press('Escape');
+    const settings = page.getByRole('region', { name: 'Settings' });
+    await settings.getByRole('button', { name: 'Start over' }).click();
+    await settings.getByRole('button', { name: 'Start over' }).click();
+    expect(await saved(page)).toEqual(theirs);
+    // The settings are still open, and must not cover it.
+    await notice(page).getByRole('button', { name: 'Close' }).click();
+    await expect(notice(page)).toBeHidden();
   });
 });
 

@@ -280,6 +280,16 @@ export function createWashing(work: () => DishWork) {
       else if (phase === 'rack') carry(dish, input, pressed, dt);
       return events;
     },
+    /** Every dish clean and in the rack. */
+    finish() {
+      for (const dish of dishes) {
+        Object.assign(dish.pose, dish.slot);
+        Object.assign(dish, { place: 'rack', rinsed: true, chipped: false, gleam: Infinity });
+        dish.dirt.clear();
+        dish.suds.fill(0);
+      }
+      enter('idle');
+    },
     /** Everything back in the sink, as dirty as it was. */
     reset() {
       for (const dish of dishes) {

@@ -11,6 +11,7 @@ export const dishes: Kit<'dishes'> = {
   id: 'dishes',
   rules: DISHES,
   lay: createWashing,
+  finish: (washing) => washing.finish(),
   begin(stage) {
     if (stage.errand?.job !== 'dishes' && stage.things.dishes.next) stage.workAt('dishes', WASH_STAND);
   },

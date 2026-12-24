@@ -45,7 +45,7 @@ The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 | T | Stars on or off |
 | M | Sound on or off |
 | N | June's note with the list of chores |
-| Esc | Settings: volumes, sound and stars. The browser remembers them |
+| Esc | Settings: volumes, sound, stars and Start over. The browser remembers them, and the chores you finish |
 
 ## Run it
 

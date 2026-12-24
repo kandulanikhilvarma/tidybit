@@ -58,13 +58,13 @@ flowchart LR
 
 | Folder | Holds |
 | --- | --- |
-| `src/app` | Page shell, loading, saved settings, and the stage: the live state everything shares |
+| `src/app` | Page shell, loading, settings and saves in the browser's storage, and the stage: the live state everything shares |
 | `src/robot` | Bit |
 | `src/input`, `src/camera`, `src/audio` | Keys and clicks, camera, sounds made in code |
 | `src/world` | The place Bit stands in |
-| `src/game` | The lists of rooms and chores, and the rules every chore shares: when it is over, which stars it earned |
+| `src/game` | The lists of rooms and chores, the rules every chore shares, what a day holds, and what a save looks like |
 | `src/chores` | One folder per chore: goals, rules, what only that chore draws, and the `kit.ts` that hands it to the game. `dirt.ts` and `stains.ts` are shared |
-| `src/ui` | Title, June's note, chore note, settings |
+| `src/ui` | Title, June's note, chore note, settings, notices about the save |
 | `art/blender` | Scripts that build the models |
 | `art/concepts` | Pictures of the models |
 | `public/assets` | Files the game downloads |
@@ -217,6 +217,7 @@ A built chore hands the game a kit, and the rest of the game never names a chore
 | --- | --- |
 | `rules` | The `Chore` from `rules.ts` |
 | `lay` | Lays out the mess and returns what the chore moves about, with a `reset` for the next go |
+| `finish` | Leaves everything as it is once the chore is done, for a player who comes back to it |
 | `begin` | Sends Bit to it, with `stage.workAt` for a job at the counter or a route of its own |
 | `Scene` | What there is to see in the room. Drawn from the start, so the mess shows before Bit gets there |
 | `Hint` | The paper tag that says what to do next |
@@ -243,6 +244,23 @@ To add a chore:
 - Chores that are not built are left out. June's own words for a day wait until every chore open by then is built.
 - `mayEnd` lets a day end after any three chores on the note, once the named ones are done.
 - `clockAt` gives the time in the house. Only finished chores move it on, and it stops at 21:00.
+
+## Saves
+
+A save is one line of JSON under `tidybit.save` in the browser's own storage. It never leaves the player's device.
+`src/game/save.ts` says what is in it and reads it back. `src/app/keep.ts` is the only file that touches the storage for it.
+
+- `createStage` loads the save once and puts every finished chore back as done, with its stars. A chore the player
+  was halfway through is not in the save, so it starts again.
+- `write` in the stage is the only place that saves. A chore that ends calls it, whichever chore it is. Doing a
+  chore again can add stars and never takes one away. A new mess is not saved, so a reload brings the finished chores back.
+- `turn` goes up by one with each write. A write is refused when the stored turn is the same or higher, because then
+  another tab has got as far or further. The page says so and offers to load that progress.
+- Text that cannot be read, or that a newer version of the game wrote, moves to `tidybit.save.old` and the player is
+  told. If a later visit finds no save and can read that text, it goes on from there.
+- When the browser stores nothing, the game plays on and says once that progress will be forgotten.
+- Start over, in the settings, asks first. It writes an empty save with the next turn, so a tab left open cannot
+  bring the old game back.
 
 ## Title, notes and settings
 

@@ -81,8 +81,8 @@ kbd {
   background: var(--cream);
 }
 .settings[hidden] { display: none; }
-.settings button { display: flex; gap: 8px; align-items: center; padding: 0; text-align: left; }
-.settings button::before {
+.settings [role='switch'] { display: flex; gap: 8px; align-items: center; padding: 0; text-align: left; }
+.settings [role='switch']::before {
   order: 1;
   width: 40px;
   height: 22px;
@@ -101,6 +101,25 @@ kbd {
 .settings input::-moz-range-progress { height: 4px; background: var(--cobalt); }
 .settings input::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -8px; border: var(--line); border-radius: 50%; background: var(--persimmon); appearance: none; }
 .settings input::-moz-range-thumb { width: 18px; height: 18px; border: var(--line); border-radius: 50%; background: var(--persimmon); }
+
+.over { padding: 10px 0 0; border-top: var(--line); text-align: left; }
+button.over:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bar .over p, .bar .notice p { padding: 0; }
+
+.answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.answers button { padding: 6px 12px; border: var(--line); border-radius: 10px; }
+.answers button:hover { background: var(--ink); color: var(--cream); }
+
+.notice {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: var(--gap);
+  width: min(400px, calc(100% - 2 * var(--gap)));
+  padding: 14px 16px;
+  border: var(--line);
+  border-radius: 10px;
+  background: var(--cream);
+}
 
 .title {
   position: absolute;

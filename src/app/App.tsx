@@ -10,6 +10,7 @@ import { Bit } from '../robot/Bit';
 import { MOODS, type Mood } from '../robot/face';
 import { ChoreNote } from '../ui/ChoreNote';
 import { DayNote } from '../ui/DayNote';
+import { Notice } from '../ui/Notice';
 import { SettingsPanel } from '../ui/SettingsPanel';
 import { Title } from '../ui/Title';
 import { Kitchen } from '../world/Kitchen';
@@ -91,6 +92,7 @@ export function App({ stage }: { stage: Stage }) {
           </button>
         </p>
         <SettingsPanel stage={stage} />
+        <Notice stage={stage} />
       </header>
 
       <Title stage={stage} />

@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { usePanel, type Stage } from '../app/stage';
 import { CHANNELS, type Channel } from '../audio/mixer';
 
@@ -46,6 +46,22 @@ export function SettingsPanel({ stage }: { stage: Stage }) {
           </label>
         );
       })}
+      {/* Mounted afresh each time, so the question is never left open behind a closed panel. */}
+      {settling && <StartOver onYes={stage.startOver} />}
     </section>
+  );
+}
+
+function StartOver({ onYes }: { onYes: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <button type="button" className="over" onClick={() => setAsking(true)}>Start over</button>;
+  return (
+    <div className="over" role="group" aria-label="Start over">
+      <p>Everything Bit has done will be forgotten. This cannot be undone.</p>
+      <div className="answers">
+        <button type="button" onClick={onYes}>Start over</button>
+        <button type="button" autoFocus onClick={() => setAsking(false)}>Keep playing</button>
+      </div>
+    </div>
   );
 }

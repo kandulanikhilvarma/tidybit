@@ -9,6 +9,7 @@ export const counters: Kit<'counters'> = {
   id: 'counters',
   rules: COUNTERS,
   lay: createBreakfast,
+  finish: (dirt) => dirt.clear(),
   /** Goes to the worst of the mess. The player does the rest. */
   begin(stage) {
     const [worst] = stage.things.counters.heaps();

@@ -25,6 +25,8 @@ export interface Kit<Id extends BuiltId = BuiltId> {
   readonly rules: Chore<Built[Id]['work']>;
   /** Lays out the mess. `work` hands over the go in hand, which changes when the chore starts again. */
   lay(work: () => Built[Id]['work']): Built[Id]['things'];
+  /** Leaves everything the way it is once the chore is done. */
+  finish(things: Built[Id]['things']): void;
   /** Sends Bit to it. */
   begin(stage: Stage): void;
   /** What there is to see in the room. */

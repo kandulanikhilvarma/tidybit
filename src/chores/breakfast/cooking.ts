@@ -347,6 +347,14 @@ export function createCooking(work: () => BreakfastWork) {
       } else if (phase === 'shells' || phase === 'serve') enter(next()!);
       return events;
     },
+    /** Three golden pancakes on the plate, with butter. */
+    finish() {
+      this.reset();
+      cracked = EGGS;
+      stirred = WHISKED;
+      stack = Array.from({ length: PANCAKES }, () => ({ size: BIGGEST, sides: [1, 1], down: 1, flips: 1, high: false }));
+      buttered = true;
+    },
     /** Everything back in its place, and nothing made. */
     reset() {
       stack = [];

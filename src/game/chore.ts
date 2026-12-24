@@ -18,12 +18,15 @@ export interface Run<Work> {
   readonly over: boolean;
   /** Looks at the work and hands back the stars earned since the last look. */
   check(): readonly Star[];
+  /** Takes up a go that was finished earlier, before the page closed. */
+  resume(stars: number): void;
   restart(): void;
 }
 
 const NONE: readonly Star[] = [];
 
-export function createRun<Work>(chore: Chore<Work>): Run<Work> {
+/** `onOver` is told the stars when the chore is finished. */
+export function createRun<Work>(chore: Chore<Work>, onOver?: (stars: number) => void): Run<Work> {
   let work = chore.start();
   let stars = 0;
   let over = false;
@@ -44,7 +47,12 @@ export function createRun<Work>(chore: Chore<Work>): Run<Work> {
       over = chore.over(work);
       const before = stars;
       stars = Math.max(stars, judge(chore.goals, work, over));
+      if (over) onOver?.(stars);
       return stars > before ? STARS.slice(before, stars) : NONE;
+    },
+    resume(earned) {
+      stars = earned;
+      over = true;
     },
     restart() {
       work = chore.start();
