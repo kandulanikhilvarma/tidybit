@@ -1,6 +1,6 @@
 # tidybit: game plan
 
-Status: approved on 2026-12-23. Phase 1 is built and was checked for release on 2026-12-24. Phase 2 has not started.
+Status: approved on 2026-12-23. Phase 1 is built and was checked for release on 2026-12-24. Phase 2 has a [plan](superpowers/plans/2026-12-25-phase-2.md) and has not started.
 Date: 2026-12-23
 
 ## 1. The game in short
