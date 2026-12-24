@@ -1,3 +1,4 @@
+import { FIRST_DAY, type Ease } from '../../game/skills';
 import { EGGS, HIGH_FLICK, lookOf, PANCAKES, SET, WHISKED, type BreakfastWork } from './rules';
 
 /**
@@ -70,7 +71,7 @@ const STILL = 0.008;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-export function createCooking(work: () => BreakfastWork) {
+export function createCooking(work: () => BreakfastWork, skill: Ease = FIRST_DAY) {
   const events: Event[] = [];
   const whisk = { x: 0, z: 0, down: false, speed: 0 };
   /** Where the hand has pulled the pan to, and where the drag began and was lowest. */
@@ -227,7 +228,7 @@ export function createCooking(work: () => BreakfastWork) {
     const up = pull.y - drag.y;
     const along = pull.x - drag.x;
     drag.moved = Math.max(drag.moved, up, Math.abs(along));
-    if (up > FLICK && up > Math.abs(along)) toss(up / Math.max(time - drag.since, 1e-3) > HIGH_FLICK);
+    if (up > FLICK && up > Math.abs(along)) toss(up / Math.max(time - drag.since, 1e-3) > HIGH_FLICK / skill('aim'));
     else if (along > SLIDE && servable) serve();
   }
 

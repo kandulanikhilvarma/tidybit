@@ -62,7 +62,7 @@ flowchart LR
 | `src/robot` | Bit |
 | `src/input`, `src/camera`, `src/audio` | Keys and clicks, camera, sounds made in code |
 | `src/world` | The place Bit stands in |
-| `src/game` | The lists of rooms and chores, the rules every chore shares, what a day holds, and what a save looks like |
+| `src/game` | The lists of rooms and chores, the rules every chore shares, what a day holds, bolts and skills, and what a save looks like |
 | `src/chores` | One folder per chore: goals, rules, what only that chore draws, and the `kit.ts` that hands it to the game. `dirt.ts` and `stains.ts` are shared |
 | `src/ui` | Title, June's note, chore note, settings, notices about the save |
 | `art/blender` | Scripts that build the models |
@@ -244,6 +244,27 @@ To add a chore:
 - Chores that are not built are left out. June's own words for a day wait until every chore open by then is built.
 - `mayEnd` lets a day end after any three chores on the note, once the named ones are done.
 - `clockAt` gives the time in the house. Only finished chores move it on, and it stops at 21:00.
+
+## Bolts and skills
+
+`withChore` in `src/game/save.ts` adds both when a chore ends. Nothing on the page shows them yet.
+
+- `src/game/bolts.ts`: a chore is worth 10 bolts for done, 15 with neat and 20 with flourish. Doing it again the same
+  day pays only for stars that are new.
+- `src/game/skills.ts`: every finished chore is practice for the hand actions on its card, also when it is done again.
+  A hand reaches levels 2 to 5 after 2, 5, 9 and 14 chores, and is then 6, 12, 18 and 25% easier to use.
+- `stage.ease(hand)` gives that as a number from 1 to 1.25. Each kit gets it too, in `lay`. Ask for it at the moment it
+  is needed, because it can change while the page is open.
+
+| Hand | What gets easier |
+| --- | --- |
+| `wipe` | The cloth is wider, in what it cleans and in how it is drawn |
+| `scrub` | The sponge is wider, in the same way |
+| `aim` | A gentler flick sends a pancake high |
+| `carry`, `pour` | Counted, and used by nothing yet |
+
+A skill must never cost a star. A wider sponge has a dish clean in fewer turns, so the flourish asks for fewer turns
+by the same amount, and `tests/rewards.test.ts` tries it at 25 hand speeds.
 
 ## Saves
 

@@ -6,6 +6,7 @@ import { HOME_YAW, type Close, type View } from '../camera/FollowCamera';
 import type { Built, BuiltId, Kit } from '../chores/kit';
 import { createRun, type Run } from '../game/chore';
 import { NEW_SAVE, withChore, type Save } from '../game/save';
+import { easeOf, levelOf, type Ease } from '../game/skills';
 import { keep, load } from './keep';
 import { loadSettings, saveSettings, START_SETTINGS, type Settings } from './settings';
 import { createKeyboard, type Keyboard } from '../input/keyboard';
@@ -92,6 +93,8 @@ export interface Stage {
   readonly runs: { readonly [Id in BuiltId]: Run<Built[Id]['work']> };
   /** What each chore moves about, such as the dishes or the grime on the worktops. */
   readonly things: { readonly [Id in BuiltId]: Built[Id]['things'] };
+  /** How much easier practice has made each hand action. */
+  readonly ease: Ease;
   readonly grips: Readonly<Record<Side, Grip>>;
   /** Where along the counter a job wants Bit to stand, what it is working on, and which hand is on the open side. */
   readonly bench: { stand: number; x: number; close: Close; hand: Side };
@@ -136,7 +139,8 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
   const runs = Object.fromEntries(
     kits.map(({ id, rules }) => [id, createRun(rules, (stars) => write(withChore(save, id, stars)))]),
   ) as Stage['runs'];
-  const things = Object.fromEntries(kits.map(({ id, lay }) => [id, lay(() => runs[id].work)])) as Stage['things'];
+  const ease: Ease = (hand) => easeOf(levelOf(save.uses[hand]));
+  const things = Object.fromEntries(kits.map(({ id, lay }) => [id, lay(() => runs[id].work, ease)])) as Stage['things'];
 
   const stage: Stage = {
     motion: createMotion(),
@@ -148,6 +152,7 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
     errand: null,
     runs,
     things,
+    ease,
     grips: { left: createGrip(), right: createGrip() },
     // At the sink, until a job says otherwise.
     bench: { stand: -0.58, x: -1, close: 'hold', hand: 'left' },

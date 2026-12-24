@@ -7,7 +7,7 @@ export const PALE = 0.85;
 export const BURNT = 2;
 /** Firm enough to turn over in one piece. */
 export const SET = 0.4;
-/** Metres a second. A flick upwards quicker than this sends the pancake high. */
+/** Metres a second. A flick upwards quicker than this sends the pancake high. Practice makes a gentler one do. */
 export const HIGH_FLICK = 1.1;
 /** Metres the whisk goes through the batter before it is smooth. */
 export const WHISKED = 1.6;

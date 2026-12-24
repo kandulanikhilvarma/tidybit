@@ -18,7 +18,7 @@ import { countWipe, MOSTLY } from './rules';
 import { CELL, VISIBLE, type Dirt } from '../dirt';
 import { WORKTOP_HEIGHT } from '../../world/worktop';
 
-/** The cloth is round, so what it covers is what it cleans. */
+/** The cloth is round, so what it covers is what it cleans. A practised hand spreads it wider. */
 export const CLOTH_RADIUS = 0.08;
 /** Further than this in one frame means the cloth changed hands, not that it slid. */
 const LONGEST_SLIDE = 0.4;
@@ -126,11 +126,12 @@ export function Grime({ stage }: { stage: Stage }) {
     const dirt = stage.things.counters;
     const paint = grimePaintOf(dirt);
     const { uniforms } = paint;
+    const spread = stage.ease('wipe');
 
     const slide = Math.hypot(cloth.x - s.x, cloth.z - s.z);
     const rubbing = cloth.down && s.down && slide < LONGEST_SLIDE;
     if (rubbing) {
-      const cleaned = dirt.wipe(s.x, s.z, cloth.x, cloth.z, CLOTH_RADIUS);
+      const cleaned = dirt.wipe(s.x, s.z, cloth.x, cloth.z, CLOTH_RADIUS * spread);
       if (cleaned > 0 && stage.errand) countWipe(counters.work, stage.errand);
       const drift = Math.sin(Math.atan2(cloth.x - s.x, cloth.z - s.z) - s.turn);
       s.turn += drift * Math.min(slide * 5, 0.4);
@@ -174,11 +175,11 @@ export function Grime({ stage }: { stage: Stage }) {
     mesh.current.position.set(cloth.x, cloth.y, cloth.z);
     mesh.current.rotation.y = s.turn;
     const squash = Math.min(s.speed * 0.06, 0.12);
-    mesh.current.scale.set(s.size * (1 - squash * 0.5), s.size, s.size * (1 + squash * 0.5));
+    mesh.current.scale.set(s.size * spread * (1 - squash * 0.5), s.size, s.size * spread * (1 + squash * 0.5));
   });
 
   return (
-    <mesh ref={mesh} geometry={shape} castShadow receiveShadow visible={false}>
+    <mesh ref={mesh} name="cloth" geometry={shape} castShadow receiveShadow visible={false}>
       <meshStandardMaterial vertexColors roughness={0.95} />
     </mesh>
   );

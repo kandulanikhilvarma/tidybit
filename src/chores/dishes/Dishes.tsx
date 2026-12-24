@@ -232,6 +232,8 @@ export function Dishes({ stage }: { stage: Stage }) {
     }
     if (sponge.current) {
       sponge.current.position.copy(s.sponge);
+      const wide = stage.ease('scrub');
+      sponge.current.scale.set(wide, 1, wide);
       matrix.lookAt(up.set(0, 0, 0), right.fingers, s.spongeUp);
       sponge.current.quaternion.setFromRotationMatrix(matrix).multiply(spin.setFromAxisAngle(up.set(0, 1, 0), Math.PI / 2));
     }

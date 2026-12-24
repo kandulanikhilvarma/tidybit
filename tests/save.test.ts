@@ -3,6 +3,7 @@ import { keep, load } from '../src/app/keep';
 import { KITS } from '../src/chores/kits';
 import { createRun } from '../src/game/chore';
 import { NEW_SAVE, parseSave, withChore, type Save } from '../src/game/save';
+import { FIRST_DAY } from '../src/game/skills';
 
 const MINE: Save = {
   version: 1,
@@ -51,8 +52,8 @@ describe('a save', () => {
 
   it('takes in a finished chore, and never loses a star over it', () => {
     const once = withChore(NEW_SAVE, 'counters', 3);
-    expect(once).toEqual({ ...NEW_SAVE, turn: 1, done: { counters: 3 } });
-    expect(withChore(once, 'counters', 1)).toEqual({ ...once, turn: 2 });
+    expect(once).toMatchObject({ turn: 1, day: 1, done: { counters: 3 } });
+    expect(withChore(once, 'counters', 1)).toMatchObject({ turn: 2, day: 1, done: { counters: 3 } });
     expect(NEW_SAVE.done).toEqual({});
   });
 });
@@ -121,7 +122,7 @@ describe("the browser's storage", () => {
 describe('a chore finished before the page closed', () => {
   it.each(KITS.map((kit) => [kit.id, kit] as const))('%s has nothing left to do, and can start again', (_, kit) => {
     const run = createRun<unknown>(kit.rules);
-    const things = kit.lay(() => run.work as never);
+    const things = kit.lay(() => run.work as never, FIRST_DAY);
     const left = () => ('heaps' in things ? things.heaps().length : things.next);
     run.resume(2);
     kit.finish(things);

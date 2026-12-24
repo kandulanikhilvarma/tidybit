@@ -644,7 +644,7 @@ test.describe('the save', () => {
     await cleanWorktops(page);
     await expect(listed(page, 'Wipe the worktops')).toBeDisabled();
     const after = await saved(page);
-    expect(after).toMatchObject({ turn: 1, day: 1, done: { counters: 3 } });
+    expect(after).toMatchObject({ turn: 1, day: 1, done: { counters: 3 }, bolts: 20, uses: { wipe: 1, scrub: 0 } });
     // An egg cracked into the bowl is work in hand. It writes nothing.
     await page.evaluate(() => window.stage.begin('breakfast'));
     await page.waitForFunction(() => window.stage.things.breakfast.phase === 'crack', null, { timeout: 15_000 });
@@ -664,6 +664,46 @@ test.describe('the save', () => {
     await page.keyboard.press('KeyR');
     await expect(listed(page, 'Wipe the worktops')).toBeEnabled();
     expect(await saved(page)).toEqual(after);
+    // The same chore again on the same day is practice. It pays nothing more.
+    await cleanWorktops(page);
+    await expect(listed(page, 'Wipe the worktops')).toBeDisabled();
+    expect(await saved(page)).toMatchObject({ turn: 2, bolts: 20, uses: { wipe: 2 } });
+  });
+
+  test('wipes with a wider cloth after much practice', async ({ page }) => {
+    /** How wide the cloth rubs, and how wide it is drawn. */
+    const cloth = async () => {
+      await page.evaluate(() => {
+        const { counters } = window.stage.things;
+        const { wipe } = counters;
+        counters.wipe = (x0, z0, x1, z1, radius) => {
+          Object.assign(window, { rubbed: radius });
+          return wipe(x0, z0, x1, z1, radius);
+        };
+      });
+      await page.mouse.move(...await onScreen(page, -0.3, -1.85));
+      await page.mouse.down();
+      await expect.poll(async () => page.evaluate(() => window.stage.cloth.down)).toBe(true);
+      // Lets the camera finish leaning in, and the cloth finish unfolding.
+      await page.waitForTimeout(1200);
+      for (let i = 0; i <= 12; i++) await page.mouse.move(...await onScreen(page, -0.3 + i * 0.015, -1.85));
+      await page.waitForFunction(() => 'rubbed' in window);
+      await page.waitForTimeout(600);
+      const seen = await page.evaluate(() => ({
+        rubbed: (window as unknown as { rubbed: number }).rubbed,
+        drawn: window.stage.scene!.getObjectByName('cloth')!.scale.x,
+      }));
+      await page.mouse.up();
+      return seen;
+    };
+    const first = await cloth();
+    expect(first.rubbed).toBeCloseTo(0.08, 5);
+    expect(first.drawn).toBeCloseTo(1, 1);
+    await page.evaluate(() => localStorage.setItem('tidybit.save', JSON.stringify({ version: 1, turn: 30, uses: { wipe: 14 } })));
+    await comeBack(page);
+    const later = await cloth();
+    expect(later.rubbed).toBeCloseTo(0.1, 5);
+    expect(later.drawn).toBeCloseTo(1.25, 1);
   });
 
   test('does not write over another tab that is further along', async ({ page }) => {

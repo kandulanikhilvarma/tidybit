@@ -1,4 +1,5 @@
-import { CHORE_IDS, HANDS, type ChoreId, type Hand } from './chores';
+import { payFor } from './bolts';
+import { CARDS, CHORE_IDS, HANDS, type ChoreId, type Hand } from './chores';
 
 /** Everything the game remembers about a player. */
 export interface Save {
@@ -65,7 +66,19 @@ export function parseSave(text: string | null): { save: Save; trouble: Trouble }
   };
 }
 
-/** The save after a chore. Doing it again the same day can add stars and never takes one away. */
+/**
+ * The save after a chore. Doing it again the same day can add stars and never takes one away. It pays for
+ * new stars only, but it is always practice.
+ */
 export function withChore(save: Save, id: ChoreId, stars: number): Save {
-  return { ...save, turn: save.turn + 1, done: { ...save.done, [id]: Math.max(stars, save.done[id] ?? 0) } };
+  const before = save.done[id] ?? 0;
+  const uses = { ...save.uses };
+  for (const hand of CARDS[id].hands) uses[hand]++;
+  return {
+    ...save,
+    turn: save.turn + 1,
+    done: { ...save.done, [id]: Math.max(stars, before) },
+    bolts: save.bolts + payFor(before, stars),
+    uses,
+  };
 }

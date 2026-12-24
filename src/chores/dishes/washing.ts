@@ -1,3 +1,4 @@
+import { FIRST_DAY, type Ease } from '../../game/skills';
 import { RACK } from '../../world/worktop';
 import type { Dirt } from '../dirt';
 import { dirtyDish, MEALS, RADIUS, type Meal } from './meals';
@@ -50,6 +51,7 @@ export interface Input {
 
 export const HOLD: Pose = { x: -1, y: 1.08, z: -1.76, tilt: 0.8, turn: 0 };
 const UNDER_TAP: Pose = { x: -1, y: 0.985, z: -2, tilt: 0.5, turn: 0 };
+/** Half the width a sponge cleans. A practised hand reaches wider with it. */
 export const SPONGE = 0.05;
 /** Food on a dish has dried on, so it takes more rubbing than a worktop. */
 const RUB = 4;
@@ -90,7 +92,7 @@ function slotFor(index: number, radius: number): Pose {
   return { x: RACK.x - 0.118 + index * 0.062, y: 0.922 + radius, z: RACK.z, tilt: 1.44, turn: -1.3 };
 }
 
-export function createWashing(work: () => DishWork) {
+export function createWashing(work: () => DishWork, skill: Ease = FIRST_DAY) {
   const events: Event[] = [];
   const dishes: Dish[] = MEALS.map((meal, i) => ({
     meal,
@@ -150,11 +152,12 @@ export function createWashing(work: () => DishWork) {
       return;
     }
     const moved = Math.hypot(sponge.x - x, sponge.z - z);
-    dish.dirt.wipe(x, z, sponge.x, sponge.z, SPONGE, RUB);
+    const reach = SPONGE * skill('scrub');
+    dish.dirt.wipe(x, z, sponge.x, sponge.z, reach, RUB);
     dish.rounds.follow(sponge.x, sponge.z);
     SUDS.forEach((spot, i) => {
       const away = Math.hypot(spot.x * dish.radius - sponge.x, spot.z * dish.radius - sponge.z);
-      if (away < SPONGE * 1.15) dish.suds[i] = Math.min(1, dish.suds[i]! + moved * 9);
+      if (away < reach * 1.15) dish.suds[i] = Math.min(1, dish.suds[i]! + moved * 9);
     });
     if (dish.dirt.cleanFraction() < SCRUBBED) return;
     dish.dirt.clear();
@@ -206,7 +209,8 @@ export function createWashing(work: () => DishWork) {
     done.racked++;
     if (dish.chipped) done.chipped++;
     if (dish.dirt.cleanFraction() < 1) done.spotty++;
-    if (dish.rounds.turned >= ROUND) done.circled++;
+    // A wider sponge is done in fewer turns, and that must not cost the star.
+    if (dish.rounds.turned >= ROUND / skill('scrub')) done.circled++;
     events.push(dish.chipped ? 'chip' : 'racked');
     enter('idle');
   }
