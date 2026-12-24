@@ -232,6 +232,18 @@ To add a chore:
 3. Add its line to `Built` in `src/chores/kit.ts` and its kit to `src/chores/kits.ts`.
 4. Mark its card `built`. `tests/chores.test.ts` fails if the cards, the kits and their names disagree.
 
+## Days
+
+`src/game/day.ts` decides what a day holds. Nothing on the page uses it yet.
+
+- `planDay(day)` works the note out from the day number alone, with no chance in it, so a save only has to remember
+  the number. It lists the chores that open that day, then the ones that have come up least.
+- From day 7 no chore is on three notes in a row. The last day of a chapter names chores that must be done, and keeps
+  them off the note the day before unless they open then.
+- Chores that are not built are left out. June's own words for a day wait until every chore open by then is built.
+- `mayEnd` lets a day end after any three chores on the note, once the named ones are done.
+- `clockAt` gives the time in the house. Only finished chores move it on, and it stops at 21:00.
+
 ## Title, notes and settings
 
 1. `index.html` shows a line of plain text until the code is in, and a link to try again if it does not arrive.
