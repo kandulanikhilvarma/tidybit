@@ -15,7 +15,8 @@ html, body, #root { height: 100%; }
 
 body { background: #efe4cf; overflow: hidden; }
 
-.page { position: relative; height: 100%; }
+/* Clip and not hidden: the browser can still scroll a hidden overflow by itself, to show a button that slides in. */
+.page { position: relative; height: 100%; overflow: clip; }
 
 .page > canvas, .page > div:first-child { position: absolute !important; inset: 0; touch-action: none; }
 

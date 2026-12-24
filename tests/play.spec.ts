@@ -406,6 +406,17 @@ test('shows every mood and opens the drawer', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Drawer' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('cannot be scrolled out of place', async ({ page }) => {
+  // The browser scrolls a page by itself to show a button, even one that is still sliding in.
+  const moved = await page.evaluate(() => {
+    document.querySelector('.title')!.scrollIntoView();
+    document.querySelector('.moods')!.scrollIntoView();
+    window.scrollTo(0, 500);
+    return [window.scrollY, document.querySelector('canvas')!.getBoundingClientRect().top];
+  });
+  expect(moved).toEqual([0, 0]);
+});
+
 test('keeps inside the drawing budget', async ({ page }) => {
   const { calls, triangles } = await page.evaluate(() => window.stage.renderer!.info.render);
   expect(calls).toBeLessThanOrEqual(150);

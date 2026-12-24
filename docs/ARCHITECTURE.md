@@ -289,3 +289,28 @@ Breakfast brings it to 247,499 triangles in 101 draw calls at the end of a run, 
 anything new has to replace something. Measured on 2026-12-24 at 1920 by 1080, plugged in, with a render running on the same
 computer: 59.3 frames a second standing at the stove and 60.2 whisking. The version before it, measured just before and
 just after, averaged 59.5 and 46.7 standing in the same place, so the other program can cost more than breakfast does.
+
+### Release check of phase 1
+
+Done on 2026-12-24 on the laptop above, plugged in, in Chrome.
+
+| | Limit | Result |
+| --- | --- | --- |
+| Frames a second at 1920 by 1080 | 60 | 59.8 and 60.0 idle, 56.2 and 60.0 walking, 59.7 and 58.9 jogging |
+| First download | 15 MB | about 2.3 MB |
+| Draw calls | 150 | 95 idle, 85 at the stove |
+| Triangles | 250,000 | 245,195 idle, 212,213 at the stove |
+| One chore | 2 minutes | worktops 75 s, dishes 47 s, breakfast 64 s |
+
+- The speed holds only while the computer has time to spare. With other programs using the processor, jogging fell to
+  between 40 and 45 frames a second.
+- A script with a mouse played the chores, from the title to June's thank-you. It knows where everything is, so it says
+  nothing about how long a first-timer needs.
+- No real phone was tried. A phone-sized window in Chrome was.
+
+The play-through found one fault. The title slides away downwards and left 337 pixels under the page. The browser could
+scroll there by itself to show a button that was still sliding in, and the whole game sat too high. `.page` now clips
+what hangs over its edge, and a test tries to scroll it.
+
+Vercel tells the browser to ask for every file again on each visit. Hashed files could be kept for a year, but a "not
+found" answer during a new release could then be kept for a year too, so this stays as it is.

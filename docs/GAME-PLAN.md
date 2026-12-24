@@ -1,6 +1,6 @@
 # tidybit: game plan
 
-Status: approved on 2026-12-23. Phase 1 is under way, starting with Bit.
+Status: approved on 2026-12-23. Phase 1 is built and was checked for release on 2026-12-24. Phase 2 has not started.
 Date: 2026-12-23
 
 ## 1. The game in short

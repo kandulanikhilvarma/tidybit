@@ -11,7 +11,7 @@ who live there. It runs in the browser.
 
 **Where it is now:** Bit walks around the kitchen, wipes the worktops, washes the dishes and makes
 pancakes, for up to three stars each. A small band plays along and gains a player with each finished
-chore. June's note lists what is left to do. A release check comes next.
+chore. June's note lists what is left to do. Phase 1, the kitchen, is finished. The rest of the house comes next.
 The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 
 ![The title screen: the word tidybit in heavy letters, with Bit asleep on its feet in the kitchen behind it](art/concepts/title.png)
