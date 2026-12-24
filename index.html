@@ -7,6 +7,15 @@
     <meta name="description" content="A cozy game about a tall house robot and a lot of mess." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>tidybit</title>
+    <script>
+      // The game cannot say that its own code did not arrive, so the page does.
+      addEventListener('error', ({ target }) => {
+        if (target.tagName !== 'SCRIPT') return;
+        const say = () => { document.querySelector('.boot').innerHTML = 'tidybit did not load. <a href="/">Try again</a>'; };
+        if (document.querySelector('.boot')) say();
+        else addEventListener('DOMContentLoaded', say);
+      }, true);
+    </script>
   </head>
   <body>
     <div id="root"><p class="boot">Loading tidybit</p></div>

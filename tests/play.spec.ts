@@ -640,6 +640,17 @@ test.describe('title', () => {
     problems = [];
   });
 
+  test('says so when the code of the game does not arrive', async ({ page }) => {
+    await page.route('**/assets/index-*.js', (route) => route.abort());
+    await page.reload();
+    await expect(page.getByText('tidybit did not load.')).toBeVisible();
+    await page.unroute('**/assets/index-*.js');
+    await page.getByRole('link', { name: 'Try again' }).click();
+    await expect(page.getByRole('button', { name: 'Wake Bit' })).toBeEnabled({ timeout: 15_000 });
+    // The browser reports the request that was stopped on purpose.
+    problems = [];
+  });
+
   test('lets Bit sleepwalk, and a click on the room only wakes it', async ({ page }) => {
     await page.reload();
     await page.getByRole('button', { name: 'Wake Bit' }).waitFor();

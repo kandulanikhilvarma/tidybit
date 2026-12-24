@@ -213,7 +213,7 @@ Add the chore to `JOBS` there and to the list of what to begin in `DayNote.tsx`,
 
 ## Title, notes and settings
 
-1. `index.html` shows a line of plain text until the code is in.
+1. `index.html` shows a line of plain text until the code is in, and a link to try again if it does not arrive.
 2. `app/loading` counts the bytes of the two models as they arrive and the title's button fills up with them.
    The server does not say how long a packed file is, so the sizes are written down there. After a model is
    rebuilt, a test fails until they are updated.
