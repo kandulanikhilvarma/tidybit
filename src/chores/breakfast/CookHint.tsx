@@ -19,7 +19,9 @@ const MARGIN = 8;
 type Tag = readonly [string, Vector3];
 
 /** What the player can do next about breakfast, and where to write it. */
-function nextStep({ breakfast, cooking, errand, view }: Stage, waited: number): Tag | null {
+function nextStep({ errand, runs, things, view }: Stage, waited: number): Tag | null {
+  const { breakfast } = runs;
+  const cooking = things.breakfast;
   if (errand?.job !== 'breakfast') return cooking.next && !breakfast.over && !view.work && !errand ? ['Make breakfast', STOVE_SPOT] : null;
   const { phase, cake, stack } = cooking;
   if (stack.length > 0 && waited < STUCK) return null;
@@ -42,10 +44,11 @@ export function CookHint({ stage }: { stage: Stage }) {
     const point = new Vector3();
     let ready = 0;
     let busy = 0;
-    let phase = stage.cooking.phase;
+    const cooking = stage.things.breakfast;
+    let phase = cooking.phase;
 
     return addAfterEffect((now) => {
-      const { camera, cooking, pointer } = stage;
+      const { camera, pointer } = stage;
       if (!tag.current || !camera) return;
       if (!usePanel.getState().awake) ready = now + SETTLED * 1000;
       if (pointer.held || cooking.phase !== phase) busy = now;

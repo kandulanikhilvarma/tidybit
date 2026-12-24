@@ -85,7 +85,9 @@ export function Breakfast({ stage }: { stage: Stage }) {
   useFrame((frame, delta) => {
     const dt = clamp(delta, 0.001, 0.1);
     const now = frame.clock.elapsedTime;
-    const { cooking, motion, errand, bench, pointer, sounds, breakfast } = stage;
+    const { motion, errand, bench, pointer, sounds } = stage;
+    const { breakfast } = stage.runs;
+    const cooking = stage.things.breakfast;
     const { plane, up, ahead, hit, lip, dummy, none } = scratch;
     const mine = errand?.job === 'breakfast';
 
@@ -262,11 +264,11 @@ export function Breakfast({ stage }: { stage: Stage }) {
   const press = (event: ThreeEvent<PointerEvent>) => {
     if (event.button !== 0) return;
     const working = stage.errand?.job === 'breakfast';
-    if (!working && !stage.cooking.next) return;
+    if (!working && !stage.things.breakfast.next) return;
     event.stopPropagation();
     stage.pointer.held = true;
     if (!working) {
-      stage.cook();
+      stage.begin('breakfast');
       return;
     }
     s.presses++;
@@ -336,7 +338,9 @@ export function Breakfast({ stage }: { stage: Stage }) {
   );
 }
 
-function saysOf({ cooking, breakfast }: Stage): string {
+function saysOf({ runs, things }: Stage): string {
+  const { breakfast } = runs;
+  const cooking = things.breakfast;
   if (breakfast.over) return 'Breakfast is ready';
   if (cooking.cracked < EGGS) return `${cooking.cracked} of ${EGGS} eggs cracked`;
   if (cooking.mixed < 1) return `${Math.round(cooking.mixed * 100)}% whisked`;

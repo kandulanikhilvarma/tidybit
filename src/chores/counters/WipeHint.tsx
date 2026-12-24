@@ -31,7 +31,8 @@ export function WipeHint({ stage }: { stage: Stage }) {
 
     // Runs once the frame is drawn, so the tag and the picture agree on where the camera is.
     return addAfterEffect((now) => {
-      const { camera, counters, dirt, errand, motion, view } = stage;
+      const { camera, errand, motion, runs, things, view } = stage;
+      const { counters } = runs;
       if (!tag.current || !camera) return;
       const { innerWidth: width, innerHeight: height } = window;
       const across = () => ((point.project(camera).x + 1) / 2) * width;
@@ -43,7 +44,7 @@ export function WipeHint({ stage }: { stage: Stage }) {
       point.set(motion.x, WORKTOP_HEIGHT, motion.z).addScaledVector(right, BIT_HALF_WIDTH);
       const bitHalf = across() - bit;
       point.copy(SINK_SPOT);
-      const sink = stage.washing.next ? across() : -Infinity;
+      const sink = things.dishes.next ? across() : -Infinity;
       const fits = () => {
         point.copy(spot);
         const x = across();
@@ -60,7 +61,7 @@ export function WipeHint({ stage }: { stage: Stage }) {
         if (!shown) lookAt = now + LOOK_AGAIN * 1000;
       } else if (useful && now >= lookAt) {
         lookAt = now + LOOK_AGAIN * 1000;
-        shown = dirt.heaps().some(({ x, z }) => {
+        shown = things.counters.heaps().some(({ x, z }) => {
           spot.set(x, WORKTOP_HEIGHT, z);
           return fits();
         });

@@ -21,7 +21,7 @@ const onScreen = (page: Page, x: number, z: number) =>
     return [((at.x + 1) / 2) * innerWidth, ((1 - at.y) / 2) * innerHeight] as const;
   }, [x, z]);
 
-const clean = (page: Page) => page.evaluate(() => window.stage.dirt.cleanFraction());
+const clean = (page: Page) => page.evaluate(() => window.stage.things.counters.cleanFraction());
 
 let problems: string[];
 
@@ -158,9 +158,9 @@ test('wipes away only the grime the cloth goes over', async ({ page }) => {
   await page.evaluate(() => {
     const { stage } = window;
     const path: [number, number, number, number][] = [];
-    const before = stage.dirt.left.slice();
-    const wipe = stage.dirt.wipe;
-    stage.dirt.wipe = (x0, z0, x1, z1, radius) => {
+    const before = stage.things.counters.left.slice();
+    const wipe = stage.things.counters.wipe;
+    stage.things.counters.wipe = (x0, z0, x1, z1, radius) => {
       path.push([x0, z0, x1, z1]);
       return wipe(x0, z0, x1, z1, radius);
     };
@@ -177,7 +177,7 @@ test('wipes away only the grime the cloth goes over', async ({ page }) => {
   await page.mouse.up();
   const seen = await page.evaluate(() => {
     const { path, before } = window as unknown as { path: [number, number, number, number][]; before: Uint8Array };
-    const { left, columns, x0, z0 } = window.stage.dirt;
+    const { left, columns, x0, z0 } = window.stage.things.counters;
     const toLine = (x: number, z: number, [ax, az, bx, bz]: [number, number, number, number]) => {
       const long = (bx - ax) ** 2 + (bz - az) ** 2;
       const t = long === 0 ? 0 : Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long));
@@ -209,7 +209,7 @@ test('scrubs a stain on one click', async ({ page }) => {
 /** Cleans row by row until at least this much is gone, without Bit. */
 const cleanTo = (page: Page, enough: number) =>
   page.evaluate((enough) => {
-    const { dirt } = window.stage;
+    const dirt = window.stage.things.counters;
     for (let i = 0; dirt.cleanFraction() < enough; i++) {
       const x = -2.2 + (i % 26) * 0.2;
       const z = -2.12 + (Math.floor(i / 26) % 9) * 0.06;
@@ -250,11 +250,11 @@ test('gives the first star at 75 percent and lets the player go on', async ({ pa
   const note = page.getByRole('complementary', { name: 'Chore' });
   await expect(note).toBeVisible();
   await expect(note.getByRole('img', { name: 'Earned' })).toHaveCount(1);
-  expect(await page.evaluate(() => window.stage.counters.over)).toBe(false);
+  expect(await page.evaluate(() => window.stage.runs.counters.over)).toBe(false);
 });
 
 test('counts a press as one wipe, and only when grime comes off', async ({ page }) => {
-  const wipes = () => page.evaluate(() => window.stage.counters.work.wipes);
+  const wipes = () => page.evaluate(() => window.stage.runs.counters.work.wipes);
   await page.mouse.move(...await onScreen(page, -0.3, -1.85));
   await page.mouse.down();
   await page.waitForTimeout(1500);
@@ -263,7 +263,7 @@ test('counts a press as one wipe, and only when grime comes off', async ({ page 
   await page.mouse.up();
   // A second press on a patch with nothing left on it.
   await page.evaluate(() => {
-    for (let z = -2.1; z < -1.65; z += 0.03) for (let pass = 0; pass < 3; pass++) window.stage.dirt.wipe(-0.5, z, 0.4, z, 0.08);
+    for (let z = -2.1; z < -1.65; z += 0.03) for (let pass = 0; pass < 3; pass++) window.stage.things.counters.wipe(-0.5, z, 0.4, z, 0.08);
   });
   await page.mouse.down();
   for (let i = 15; i >= 8; i--) await page.mouse.move(...await onScreen(page, -0.3 + i * 0.02, -1.85));
@@ -287,10 +287,10 @@ test('finishes at 95 percent and gets dirty again on request', async ({ page }) 
   const note = page.getByRole('complementary', { name: 'Chore' });
   await expect(note.getByText('All clean')).toBeVisible();
   await expect(note.getByRole('img', { name: 'Earned' })).toHaveCount(3);
-  expect(await page.evaluate(() => window.stage.dirt.left.every((v) => v === 0))).toBe(true);
+  expect(await page.evaluate(() => window.stage.things.counters.left.every((v) => v === 0))).toBe(true);
   await page.keyboard.press('KeyR');
   expect(await clean(page)).toBe(0);
-  expect(await page.evaluate(() => [window.stage.counters.stars, window.stage.counters.over])).toEqual([0, false]);
+  expect(await page.evaluate(() => [window.stage.runs.counters.stars, window.stage.runs.counters.over])).toEqual([0, false]);
 });
 
 /** The loudest the game got over the next second and a half, from 0 to 1. */
@@ -340,10 +340,10 @@ test('moves a slider with the arrow keys and not Bit', async ({ page }) => {
 
 test('brings one more player into the band for each finished chore', async ({ page }) => {
   await page.evaluate(() => {
-    const { sounds, dirt } = window.stage;
+    const { sounds, things } = window.stage;
     const play = sounds.band;
     Object.assign(sounds, { band: (size: number) => { document.body.dataset.band = String(size); play(size); } });
-    Object.assign(window, { scrub: () => { for (let z = -2.2; z < -1.6; z += 0.04) dirt.wipe(-3, z, 3, z, 0.05, 99); } });
+    Object.assign(window, { scrub: () => { for (let z = -2.2; z < -1.6; z += 0.04) things.counters.wipe(-3, z, 3, z, 0.05, 99); } });
   });
   const band = page.locator('body');
   await expect(band).toHaveAttribute('data-band', '1');
@@ -363,7 +363,7 @@ test("sends Bit to a chore from June's note and ticks it off", async ({ page }) 
 
   await page.evaluate(() => {
     window.stage.errand = null;
-    for (let z = -2.2; z < -1.6; z += 0.04) window.stage.dirt.wipe(-3, z, 3, z, 0.05, 99);
+    for (let z = -2.2; z < -1.6; z += 0.04) window.stage.things.counters.wipe(-3, z, 3, z, 0.05, 99);
   });
   await expect(note).toBeVisible({ timeout: 15_000 });
   await expect(note.getByRole('button', { name: 'Wipe the worktops' })).toBeDisabled();
@@ -373,7 +373,7 @@ test("sends Bit to a chore from June's note and ticks it off", async ({ page }) 
 });
 
 test('goes to the worst of the mess, clear of it', async ({ page }) => {
-  const [worst] = await page.evaluate(() => window.stage.dirt.heaps());
+  const [worst] = await page.evaluate(() => window.stage.things.counters.heaps());
   await page.getByRole('button', { name: 'Wipe the worktops' }).click();
   await expect.poll(async () => (await bit(page)).z, { timeout: 15_000 }).toBeLessThan(-1.2);
   await expect.poll(async () => (await bit(page)).speed).toBeLessThan(0.05);
@@ -434,11 +434,11 @@ const spotAt = (page: Page, x: number, y: number, z: number) =>
 test.describe('dishes', () => {
   /** Where a point on the dish in Bit's hand shows on the page. */
   const onDish = async (page: Page, x: number, z: number) => {
-    const pose = await page.evaluate(() => ({ ...window.stage.washing.dish!.pose }));
+    const pose = await page.evaluate(() => ({ ...window.stage.things.dishes.dish!.pose }));
     return spotAt(page, pose.x + x, pose.y - Math.sin(pose.tilt) * z, pose.z + Math.cos(pose.tilt) * z);
   };
   const reach = (page: Page, phase: string) =>
-    page.waitForFunction((phase) => window.stage.washing.phase === phase, phase);
+    page.waitForFunction((phase) => window.stage.things.dishes.phase === phase, phase);
   const start = async (page: Page) => {
     await page.mouse.click(...await spotAt(page, -1.2, 0.95, -1.95));
     await reach(page, 'scrub');
@@ -447,8 +447,8 @@ test.describe('dishes', () => {
   /** Rings from the rim inwards and out again. The camera stands still by now, so one look is enough to plan them. */
   const scrub = async (page: Page) => {
     const path = await page.evaluate(() => {
-      const { pointer, camera, washing } = window.stage;
-      const { x, y, z, tilt } = washing.dish!.pose;
+      const { pointer, camera, things } = window.stage;
+      const { x, y, z, tilt } = things.dishes.dish!.pose;
       return Array.from({ length: 200 }, (_, i) => {
         const a = i * 0.45;
         const away = 0.066 + 0.052 * Math.cos(a * 0.17);
@@ -462,7 +462,7 @@ test.describe('dishes', () => {
     await page.mouse.down();
     for (const [i, [x, y]] of path.entries()) {
       await page.mouse.move(x, y);
-      if (i % 10 === 9 && await page.evaluate(() => window.stage.washing.phase !== 'scrub')) break;
+      if (i % 10 === 9 && await page.evaluate(() => window.stage.things.dishes.phase !== 'scrub')) break;
     }
     await page.mouse.up();
   };
@@ -487,7 +487,7 @@ test.describe('dishes', () => {
     await page.mouse.move(toX, toY, { steps: 25 });
     await page.mouse.up();
     await expect(page.getByRole('complementary', { name: 'Chore' }).getByText('1 of 5 washed')).toBeVisible();
-    expect(await page.evaluate(() => window.stage.dishes.work)).toEqual({ racked: 1, spotty: 0, chipped: 0, circled: 1 });
+    expect(await page.evaluate(() => window.stage.runs.dishes.work)).toEqual({ racked: 1, spotty: 0, chipped: 0, circled: 1 });
   });
 
   test('keeps both hands on the job', async ({ page }) => {
@@ -510,11 +510,11 @@ test.describe('dishes', () => {
     await page.mouse.down();
     for (let a = 0; a < 8; a += 0.45) await page.mouse.move(...await onDish(page, Math.cos(a) * 0.05, Math.sin(a) * 0.05));
     await page.mouse.up();
-    const before = await page.evaluate(() => window.stage.washing.dishes[0]!.dirt.cleanFraction());
+    const before = await page.evaluate(() => window.stage.things.dishes.dishes[0]!.dirt.cleanFraction());
     expect(before).toBeGreaterThan(0.1);
     await page.keyboard.press('KeyS', { delay: 500 });
-    expect(await page.evaluate(() => [window.stage.washing.phase, window.stage.washing.dishes[0]!.place])).toEqual(['idle', 'sink']);
-    expect(await page.evaluate(() => window.stage.washing.dishes[0]!.dirt.cleanFraction())).toBe(before);
+    expect(await page.evaluate(() => [window.stage.things.dishes.phase, window.stage.things.dishes.dishes[0]!.place])).toEqual(['idle', 'sink']);
+    expect(await page.evaluate(() => window.stage.things.dishes.dishes[0]!.dirt.cleanFraction())).toBe(before);
   });
 });
 
@@ -522,7 +522,7 @@ test.describe('breakfast', () => {
   const PAN = [1.465, 0.96, -1.83] as const;
   const BOWL = [2.14, 0.98, -1.8] as const;
   const reach = (page: Page, phase: string) =>
-    page.waitForFunction((phase) => window.stage.cooking.phase === phase, phase);
+    page.waitForFunction((phase) => window.stage.things.breakfast.phase === phase, phase);
   const start = async (page: Page) => {
     await page.mouse.click(...await spotAt(page, 1.465, 0.98, -1.8));
     await reach(page, 'crack');
@@ -532,10 +532,10 @@ test.describe('breakfast', () => {
     for (let egg = 1; egg <= 2; egg++) {
       await reach(page, 'crack');
       await page.mouse.click(...await spotAt(page, ...BOWL));
-      await page.waitForFunction(() => window.stage.cooking.knocked);
+      await page.waitForFunction(() => window.stage.things.breakfast.knocked);
       await page.waitForTimeout(400);
       await page.mouse.click(...await spotAt(page, ...BOWL));
-      await page.waitForFunction((egg) => window.stage.cooking.cracked === egg, egg);
+      await page.waitForFunction((egg) => window.stage.things.breakfast.cracked === egg, egg);
     }
   };
   const whisk = async (page: Page) => {
@@ -551,7 +551,7 @@ test.describe('breakfast', () => {
     });
     await page.mouse.move(...round[0]!);
     await page.mouse.down();
-    for (let i = 0; i < 400 && await page.evaluate(() => window.stage.cooking.phase === 'whisk'); i++) {
+    for (let i = 0; i < 400 && await page.evaluate(() => window.stage.things.breakfast.phase === 'whisk'); i++) {
       await page.mouse.move(...round[i % 10]!);
     }
     await page.mouse.up();
@@ -564,7 +564,7 @@ test.describe('breakfast', () => {
     await page.mouse.up();
   };
   const golden = (page: Page) => page.waitForFunction(() => {
-    const { cake, phase } = window.stage.cooking;
+    const { cake, phase } = window.stage.things.breakfast;
     return phase === 'cook' && cake !== null && cake.sides[cake.down] >= 1;
   });
 
@@ -583,11 +583,11 @@ test.describe('breakfast', () => {
     await page.mouse.down();
     for (let k = 1; k <= 3; k++) await page.mouse.move(x, y - k * 45);
     await page.mouse.up();
-    await page.waitForFunction(() => window.stage.cooking.cake?.flips === 1);
+    await page.waitForFunction(() => window.stage.things.breakfast.cake?.flips === 1);
     await golden(page);
     await page.mouse.click(...await spotAt(page, 1.83, 0.93, -1.8));
-    await page.waitForFunction(() => window.stage.breakfast.work.served === 1);
-    expect(await page.evaluate(() => window.stage.breakfast.work)).toMatchObject({ served: 1, pale: 0, burnt: 0 });
+    await page.waitForFunction(() => window.stage.runs.breakfast.work.served === 1);
+    expect(await page.evaluate(() => window.stage.runs.breakfast.work)).toMatchObject({ served: 1, pale: 0, burnt: 0 });
     await expect(page.getByRole('complementary', { name: 'Chore' })).toContainText('1 of 3 pancakes made');
     const { calls, triangles } = await page.evaluate(() => window.stage.renderer!.info.render);
     expect(calls).toBeLessThanOrEqual(150);
@@ -600,15 +600,15 @@ test.describe('breakfast', () => {
     await crack(page);
     await reach(page, 'whisk');
     await page.keyboard.press('KeyS', { delay: 500 });
-    expect(await page.evaluate(() => [window.stage.cooking.phase, window.stage.cooking.cracked, window.stage.errand])).toEqual(['idle', 2, null]);
+    expect(await page.evaluate(() => [window.stage.things.breakfast.phase, window.stage.things.breakfast.cracked, window.stage.errand])).toEqual(['idle', 2, null]);
     await page.getByRole('button', { name: 'New mess' }).click();
-    expect(await page.evaluate(() => window.stage.cooking.cracked)).toBe(0);
+    expect(await page.evaluate(() => window.stage.things.breakfast.cracked)).toBe(0);
   });
 
   test("keeps Bit's face and the plate on a phone screen", async ({ page }) => {
     test.slow();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.evaluate(() => window.stage.cook());
+    await page.evaluate(() => window.stage.begin('breakfast'));
     await reach(page, 'crack');
     await page.waitForTimeout(900);
     await crack(page);

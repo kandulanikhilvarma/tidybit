@@ -3,11 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { Suspense, useState } from 'react';
 import { NeutralToneMapping, PCFShadowMap } from 'three';
 import { FollowCamera } from '../camera/FollowCamera';
-import { Breakfast } from '../chores/breakfast/Breakfast';
-import { CookHint } from '../chores/breakfast/CookHint';
-import { DishHint } from '../chores/dishes/DishHint';
-import { Dishes } from '../chores/dishes/Dishes';
-import { WipeHint } from '../chores/counters/WipeHint';
+import { KITS } from '../chores/kits';
 import { SmoothEdges } from '../camera/SmoothEdges';
 import { Hearing } from '../audio/Hearing';
 import { Bit } from '../robot/Bit';
@@ -53,9 +49,8 @@ export function App({ stage }: { stage: Stage }) {
           <PerformanceMonitor bounds={() => [50, 60]} onDecline={() => setSharpness((now) => Math.max(0.75, now - 0.125))} />
           <Suspense fallback={null}>
             <Kitchen stage={stage} />
+            {KITS.map(({ id, Scene }) => <Scene key={id} stage={stage} />)}
             <Bit stage={stage} />
-            <Dishes stage={stage} />
-            <Breakfast stage={stage} />
             <Hearing stage={stage} />
             <FollowCamera motion={stage.motion} view={stage.view} title={!awake} />
             <SmoothEdges />
@@ -100,9 +95,7 @@ export function App({ stage }: { stage: Stage }) {
 
       <Title stage={stage} />
 
-      <WipeHint stage={stage} />
-      <DishHint stage={stage} />
-      <CookHint stage={stage} />
+      {KITS.map(({ id, Hint }) => <Hint key={id} stage={stage} />)}
       <DayNote stage={stage} />
       <ChoreNote stage={stage} />
 

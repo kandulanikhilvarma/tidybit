@@ -9,7 +9,7 @@ const STAR_NAMES: Record<Star, string> = { done: 'Done', neat: 'Neat', flourish:
 export function ChoreNote({ stage }: { stage: Stage }) {
   const { open, job, says, nows, stars } = useProgress();
   const showStars = usePanel((panel) => panel.stars);
-  const { chore } = stage[job];
+  const { chore } = stage.runs[job];
   const counts = nows.split('|');
 
   return (

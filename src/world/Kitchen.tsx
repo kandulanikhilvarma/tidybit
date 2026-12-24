@@ -15,7 +15,7 @@ import {
 } from 'three';
 import { usePanel, type Stage } from '../app/stage';
 import type { Dirt } from '../chores/dirt';
-import { createGrimePaint, Grime } from '../chores/counters/Grime';
+import { grimePaintOf } from '../chores/counters/Grime';
 import { usePointing } from '../input/pointing';
 import type { Box } from '../robot/motion';
 import furniture from './kitchen-boxes.json';
@@ -80,12 +80,10 @@ function createRoomPaints(roomLight: Texture, furnitureLight: Texture, dirt: Dir
   // Matte paints fill most of the screen and take the cheap material. Only metal and gloss pay for reflections.
   const shiny = new MeshStandardMaterial({ roughnessMap: surface, metalnessMap: surface, roughness: 1, metalness: 1 });
   const matte = lit(new MeshLambertMaterial(), furnitureLight);
-  const grime = createGrimePaint(dirt);
-  grime.show(matte);
+  grimePaintOf(dirt).show(matte);
   return {
     room: lit(new MeshLambertMaterial(), roomLight),
     furniture: [matte, lit(shiny, furnitureLight)],
-    grime,
     outside: new MeshBasicMaterial({ map: colour }),
   };
 }
@@ -112,7 +110,7 @@ function splitByShine(geometry: BufferGeometry): BufferGeometry {
 export function Kitchen({ stage }: { stage: Stage }) {
   const { nodes } = useGLTF(MODEL);
   const light = useTexture({ room: ROOM_LIGHT, furniture: FURNITURE_LIGHT });
-  const { dirt } = stage;
+  const dirt = stage.things.counters;
   const paints = useMemo(
     () => createRoomPaints(light.room, light.furniture, dirt),
     [light.room, light.furniture, dirt],
@@ -168,7 +166,6 @@ export function Kitchen({ stage }: { stage: Stage }) {
           </mesh>
         ))}
       </group>
-      <Grime stage={stage} paint={paints.grime} />
       <Puffs />
     </>
   );

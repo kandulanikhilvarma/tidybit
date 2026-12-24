@@ -62,8 +62,8 @@ flowchart LR
 | `src/robot` | Bit |
 | `src/input`, `src/camera`, `src/audio` | Keys and clicks, camera, sounds made in code |
 | `src/world` | The place Bit stands in |
-| `src/game` | Rules every chore shares: when it is over, which stars it earned |
-| `src/chores` | One folder per chore: goals, rules, and what only that chore draws. `dirt.ts` and `stains.ts` are shared |
+| `src/game` | The lists of rooms and chores, and the rules every chore shares: when it is over, which stars it earned |
+| `src/chores` | One folder per chore: goals, rules, what only that chore draws, and the `kit.ts` that hands it to the game. `dirt.ts` and `stains.ts` are shared |
 | `src/ui` | Title, June's note, chore note, settings |
 | `art/blender` | Scripts that build the models |
 | `art/concepts` | Pictures of the models |
@@ -206,10 +206,31 @@ sound or the page.
 - Turning stars off hides the goals and the bells. The chore plays the same, and the stars are still counted, so
   turning them back on shows what was earned.
 
-To add a chore, make `src/chores/<name>/rules.ts` with a `Chore` in it, create a run for it on the `Stage`, and
-test the rules in `tests`. Add its name to `Job` in
-`src/ui/progress.ts` and call `showProgress` every frame: the note shows whichever chore Bit is doing.
-Add the chore to `JOBS` there and to the list of what to begin in `DayNote.tsx`, and it appears on June's note.
+### The list of chores
+
+`src/game/chores.ts` has a card for each of the 26 chores: its name, its room, the day it first turns up, the hand
+actions it trains and whether it is built yet. `src/game/places.ts` lists the five rooms. Both are plain data.
+
+A built chore hands the game a kit, and the rest of the game never names a chore:
+
+| In the kit | Does |
+| --- | --- |
+| `rules` | The `Chore` from `rules.ts` |
+| `lay` | Lays out the mess and returns what the chore moves about, with a `reset` for the next go |
+| `begin` | Sends Bit to it, with `stage.workAt` for a job at the counter or a route of its own |
+| `Scene` | What there is to see in the room. Drawn from the start, so the mess shows before Bit gets there |
+| `Hint` | The paper tag that says what to do next |
+
+`createStage` makes a run and lays out the mess for every kit: `stage.runs.dishes` is how far the dishes are and
+`stage.things.dishes` is the dishes themselves. `App` draws each `Scene` and `Hint`, `DayNote` lists the built
+chores, and `stage.begin(id)` starts one.
+
+To add a chore:
+
+1. Make `src/chores/<id>/` with its rules, scene, hint and `kit.ts`, and test the rules in `tests`.
+2. Call `showProgress` every frame from the scene: the note shows whichever chore Bit is doing.
+3. Add its line to `Built` in `src/chores/kit.ts` and its kit to `src/chores/kits.ts`.
+4. Mark its card `built`. `tests/chores.test.ts` fails if the cards, the kits and their names disagree.
 
 ## Title, notes and settings
 
@@ -220,7 +241,7 @@ Add the chore to `JOBS` there and to the list of what to begin in `DayNote.tsx`,
 3. `Opening` marks the room as ready after three drawn frames. Only then can Bit be woken. Until the player
    does, it sends Bit sleepwalking between four spots. This is off for people who ask for less motion.
 4. If a model does not load or the browser cannot draw, `Catch` removes the room and the title offers to try again.
-5. `DayNote` lists every chore and sends Bit to the one that is pressed. `ChoreNote` takes its place while Bit works.
+5. `DayNote` lists every built chore and sends Bit to the one that is pressed. `ChoreNote` takes its place while Bit works.
 6. `settings` keeps volumes, sound and stars in the browser's own storage. Odd or missing values go back to the
    start values, and the game plays on when storage is blocked.
 

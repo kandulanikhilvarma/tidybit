@@ -19,10 +19,11 @@ const MARGIN = 8;
 type Tag = readonly [string, Vector3];
 
 /** What the player can do next with the dishes, and where to write it. */
-function nextStep({ dishes, errand, view, washing }: Stage, waited: number): Tag | null {
+function nextStep({ errand, runs, things, view }: Stage, waited: number): Tag | null {
+  const { dishes } = runs;
   if (errand?.job !== 'dishes') return !dishes.over && !view.work && !errand ? ['Wash up', SINK_SPOT] : null;
   if (dishes.work.racked > 0 && waited < STUCK) return null;
-  const { phase, dish } = washing;
+  const { phase, dish } = things.dishes;
   if (phase === 'scrub' && dish!.rounds.turned < ROUND) return ['Scrub in circles', DISH_SPOT];
   if (phase === 'soapy') return ['Press the tap', TAP_SPOT];
   if (phase === 'rack') return ['Drag it to the rack', RACK_SPOT];
@@ -37,10 +38,11 @@ export function DishHint({ stage }: { stage: Stage }) {
     const point = new Vector3();
     let ready = 0;
     let busy = 0;
-    let phase = stage.washing.phase;
+    const washing = stage.things.dishes;
+    let phase = washing.phase;
 
     return addAfterEffect((now) => {
-      const { camera, pointer, washing } = stage;
+      const { camera, pointer } = stage;
       if (!tag.current || !camera) return;
       if (!usePanel.getState().awake) ready = now + SETTLED * 1000;
       if (pointer.held || washing.phase !== phase) busy = now;

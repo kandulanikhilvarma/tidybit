@@ -27,7 +27,7 @@ const LONGEST_SLIDE = 0.4;
  * Lets a worktop paint show grime. It is mixed into the wood's own colour instead of lying on top as a
  * second surface, so it takes the same light and shadow, stops at the basin, and costs no extra drawing.
  */
-export function createGrimePaint(dirt: Dirt) {
+function createGrimePaint(dirt: Dirt) {
   const stains = new DataTexture(dirt.stains, dirt.columns, dirt.rows);
   stains.colorSpace = SRGBColorSpace;
   const left = new DataTexture(dirt.left, dirt.columns, dirt.rows, RedFormat);
@@ -81,7 +81,14 @@ export function createGrimePaint(dirt: Dirt) {
   return { uniforms, left, show };
 }
 
-export type GrimePaint = ReturnType<typeof createGrimePaint>;
+const paints = new WeakMap<Dirt, ReturnType<typeof createGrimePaint>>();
+
+/** The kitchen shows this paint on its worktops and the chore changes it, so both ask for the same one. */
+export function grimePaintOf(dirt: Dirt) {
+  const paint = paints.get(dirt) ?? createGrimePaint(dirt);
+  paints.set(dirt, paint);
+  return paint;
+}
 
 /** A bunched tea towel: flat underneath, creased on top, with the kitchen's blue stripes. */
 function createClothShape(): SphereGeometry {
@@ -107,14 +114,17 @@ function createClothShape(): SphereGeometry {
 }
 
 /** Rubs the grime off wherever the cloth in Bit's hand goes, and draws the cloth. */
-export function Grime({ stage, paint }: { stage: Stage; paint: GrimePaint }) {
+export function Grime({ stage }: { stage: Stage }) {
   const mesh = useRef<Mesh>(null);
   const shape = useMemo(createClothShape, []);
   const s = useMemo(() => ({ x: 0, z: 0, down: false, size: 0, turn: 0, speed: 0, shown: -1, finished: 99, glow: 0 }), []);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.1);
-    const { cloth, counters, dirt, sounds } = stage;
+    const { cloth, sounds } = stage;
+    const { counters } = stage.runs;
+    const dirt = stage.things.counters;
+    const paint = grimePaintOf(dirt);
     const { uniforms } = paint;
 
     const slide = Math.hypot(cloth.x - s.x, cloth.z - s.z);

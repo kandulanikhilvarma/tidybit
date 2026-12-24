@@ -3,13 +3,7 @@ import { create } from 'zustand';
 import { CHANNELS, type Channel } from '../audio/mixer';
 import { createSounds, type LiveSounds } from '../audio/sounds';
 import { HOME_YAW, type Close, type View } from '../camera/FollowCamera';
-import { createBreakfast } from '../chores/counters/breakfast';
-import { BREAKFAST, type BreakfastWork } from '../chores/breakfast/rules';
-import { createCooking, type Cooking } from '../chores/breakfast/cooking';
-import { COOK_STANDS } from '../chores/breakfast/moves';
-import { COUNTERS, type CounterWork } from '../chores/counters/rules';
-import { DISHES, type DishWork } from '../chores/dishes/rules';
-import { createWashing, type Washing } from '../chores/dishes/washing';
+import type { Built, BuiltId, Kit } from '../chores/kit';
 import { createRun, type Run } from '../game/chore';
 import { loadSettings, saveSettings, START_SETTINGS, type Settings } from './settings';
 import { createKeyboard, type Keyboard } from '../input/keyboard';
@@ -18,7 +12,6 @@ import type { Side } from '../robot/gait';
 import { BODY_RADIUS, createMotion, type Box, type Motion } from '../robot/motion';
 import { findRoute, type Spot } from '../robot/route';
 import { COUNTER_STAND, handFor, standFor } from '../robot/wiping';
-import type { Dirt } from '../chores/dirt';
 import type { Stretch } from '../world/worktop';
 
 interface Panel extends Settings {
@@ -54,7 +47,7 @@ export interface Errand {
   /** Set when the job is to wipe, to the piece of worktop the cloth stays on. */
   wipe: Stretch | null;
   /** A job that says itself where Bit stands and what its hands do. It lasts until Bit is sent away. */
-  job?: 'dishes' | 'breakfast';
+  job?: BuiltId;
   /** How fast to go, as a share of the usual walk. */
   pace?: number;
 }
@@ -87,12 +80,10 @@ export interface Stage {
   readonly pointer: { target: Vector3; held: boolean };
   /** Somewhere the player sent Bit. Driving with the keys cancels it. */
   errand: Errand | null;
-  readonly dirt: Dirt;
-  readonly counters: Run<CounterWork>;
-  readonly dishes: Run<DishWork>;
-  readonly washing: Washing;
-  readonly breakfast: Run<BreakfastWork>;
-  readonly cooking: Cooking;
+  /** How far each chore is. */
+  readonly runs: { readonly [Id in BuiltId]: Run<Built[Id]['work']> };
+  /** What each chore moves about, such as the dishes or the grime on the worktops. */
+  readonly things: { readonly [Id in BuiltId]: Built[Id]['things'] };
   readonly grips: Readonly<Record<Side, Grip>>;
   /** Where along the counter a job wants Bit to stand, what it is working on, and which hand is on the open side. */
   readonly bench: { stand: number; x: number; close: Close; hand: Side };
@@ -108,10 +99,12 @@ export interface Stage {
   wake(): void;
   send(to: Vector3, touch: boolean): void;
   wipe(at: Vector3, stretch: Stretch): void;
-  /** Goes to the worst of the mess on the worktops. */
-  tidy(): void;
-  wash(): void;
-  cook(): void;
+  /** Sends Bit to a chore. */
+  begin(id: BuiltId): void;
+  /** Has Bit stand at the counter and keep at a job there. `stand` is how far along the counter. */
+  workAt(job: BuiltId, stand: number): void;
+  /** The way round the furniture from where Bit is. */
+  routeTo(to: Spot): Spot[];
   newMess(): void;
   setMood(mood: Mood): void;
   toggleDrawer(): void;
@@ -122,15 +115,13 @@ export interface Stage {
   toggleStars(): void;
 }
 
-/** Right of the sink, so the player can look past Bit at the dish. */
-export const WASH_STAND = -0.58;
 /** Close enough to touch something without taking a step. */
 const ARM_REACH = 0.95;
 
-export function createStage(boxes: readonly Box[]): Stage {
+export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage {
   const sounds = createSounds();
-  const dishes = createRun(DISHES);
-  const breakfast = createRun(BREAKFAST);
+  const runs = Object.fromEntries(kits.map(({ id, rules }) => [id, createRun(rules)])) as Stage['runs'];
+  const things = Object.fromEntries(kits.map(({ id, lay }) => [id, lay(() => runs[id].work)])) as Stage['things'];
 
   const stage: Stage = {
     motion: createMotion(),
@@ -140,14 +131,11 @@ export function createStage(boxes: readonly Box[]): Stage {
     sounds,
     pointer: { target: new Vector3(0, 1.4, 6), held: false },
     errand: null,
-    dirt: createBreakfast(),
-    counters: createRun(COUNTERS),
-    dishes,
-    washing: createWashing(() => dishes.work),
-    breakfast,
-    cooking: createCooking(() => breakfast.work),
+    runs,
+    things,
     grips: { left: createGrip(), right: createGrip() },
-    bench: { stand: WASH_STAND, x: -1, close: 'hold', hand: 'left' },
+    // At the sink, until a job says otherwise.
+    bench: { stand: -0.58, x: -1, close: 'hold', hand: 'left' },
     cloth: { x: 0, y: 0, z: 0, held: false, down: false },
     react: null,
     get mood() {
@@ -187,26 +175,22 @@ export function createStage(boxes: readonly Box[]): Stage {
         wipe: stretch,
       };
     },
-    tidy() {
-      const [worst] = stage.dirt.heaps();
-      if (worst && !asleep()) stage.errand = { route: routeTo(standFor(worst.x, handFor(worst.x, null))), touch: null, wipe: null };
+    begin(id) {
+      if (!asleep()) kits.find((kit) => kit.id === id)?.begin(stage);
     },
-    wash() {
-      if (asleep()) return;
-      if (stage.errand?.job !== 'dishes' && stage.washing.next) start('dishes', WASH_STAND);
+    workAt(job, stand) {
+      const { motion } = stage;
+      const near = Math.abs(motion.z - COUNTER_STAND) < 0.3 && Math.abs(motion.x - stand) < 0.9;
+      const route = near ? [] : routeTo({ x: stand, z: COUNTER_STAND });
+      stage.bench.stand = stand;
+      stage.errand = { route, touch: null, wipe: null, job };
     },
-    cook() {
-      if (asleep()) return;
-      const { next } = stage.cooking;
-      if (stage.errand?.job !== 'breakfast' && next) start('breakfast', COOK_STANDS[next]);
-    },
+    routeTo,
     newMess() {
-      stage.dirt.reset();
-      stage.counters.restart();
-      stage.washing.reset();
-      stage.dishes.restart();
-      stage.cooking.reset();
-      stage.breakfast.restart();
+      for (const { id } of kits) {
+        things[id].reset();
+        runs[id].restart();
+      }
     },
     setMood(mood) {
       usePanel.setState({ mood });
@@ -245,21 +229,15 @@ export function createStage(boxes: readonly Box[]): Stage {
   sounds.mute(settings.muted);
   for (const channel of CHANNELS) sounds.setVolume(channel, settings.volumes[channel]);
 
-  const routeTo = (to: Spot) => findRoute(stage.motion, to, BODY_RADIUS, boxes);
+  function routeTo(to: Spot) {
+    return findRoute(stage.motion, to, BODY_RADIUS, boxes);
+  }
 
   /** On the title, touching the room wakes Bit and does no more than that. */
   function asleep() {
     if (usePanel.getState().awake) return false;
     stage.wake();
     return true;
-  }
-
-  function start(job: NonNullable<Errand['job']>, x: number) {
-    const { motion } = stage;
-    const near = Math.abs(motion.z - COUNTER_STAND) < 0.3 && Math.abs(motion.x - x) < 0.9;
-    const route = near ? [] : routeTo({ x, z: COUNTER_STAND });
-    stage.bench.stand = x;
-    stage.errand = { route, touch: null, wipe: null, job };
   }
 
   function press(code: string) {

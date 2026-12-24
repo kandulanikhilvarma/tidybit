@@ -54,7 +54,7 @@ const AHEAD = new Vector3(0, 0, 1);
 function createModels(stage: Stage) {
   const shapes = Object.fromEntries((Object.keys(RADIUS) as Shape[]).map((name) => [name, createDishShape(name)]));
   return {
-    dishes: stage.washing.dishes.map(({ meal, dirt }) => ({
+    dishes: stage.things.dishes.dishes.map(({ meal, dirt }) => ({
       shape: shapes[meal.shape]!,
       paint: createDishPaint(dirt, meal.shape, meal.band),
       shown: -1,
@@ -93,7 +93,8 @@ export function Dishes({ stage }: { stage: Stage }) {
   // Before Bit moves, so its hands and the dish belong to the same moment.
   useFrame((frame, delta) => {
     const dt = clamp(delta, 0.001, 0.1);
-    const { washing, motion, errand, bench, pointer, sounds } = stage;
+    const { motion, errand, bench, pointer, sounds } = stage;
+    const washing = stage.things.dishes;
     const mine = errand?.job === 'dishes';
     const now = frame.clock.elapsedTime;
     const { matrix, spin, euler, spot, up, plane, hit, dummy } = scratch;
@@ -237,7 +238,7 @@ export function Dishes({ stage }: { stage: Stage }) {
     if (foam.current) foam.current.position.y = Math.sin(now * 1.3) * 0.0015 - washing.dishes.filter((d) => d.place !== 'sink').length * 0.002;
 
     // --- stars ---
-    const { dishes } = stage;
+    const { dishes } = stage.runs;
     const earned = dishes.check();
     if (events.some((event) => event === 'racked' || event === 'chip')) {
       if (events.includes('chip')) stage.react = 'startled';
@@ -260,11 +261,11 @@ export function Dishes({ stage }: { stage: Stage }) {
   const press = (event: ThreeEvent<PointerEvent>) => {
     if (event.button !== 0) return;
     const working = stage.errand?.job === 'dishes';
-    if (!working && !stage.washing.next) return;
+    if (!working && !stage.things.dishes.next) return;
     event.stopPropagation();
     stage.pointer.held = true;
     if (!working) {
-      stage.wash();
+      stage.begin('dishes');
       return;
     }
     s.presses++;
@@ -272,7 +273,7 @@ export function Dishes({ stage }: { stage: Stage }) {
   };
   const pressWork = (event: ThreeEvent<PointerEvent>) => {
     const onRack = event.point.x < BASIN.x0;
-    if (stage.errand?.job === 'dishes' && (!onRack || stage.washing.phase === 'rack')) press(event);
+    if (stage.errand?.job === 'dishes' && (!onRack || stage.things.dishes.phase === 'rack')) press(event);
   };
 
   return (
