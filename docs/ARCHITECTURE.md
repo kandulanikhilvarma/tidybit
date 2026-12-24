@@ -302,8 +302,10 @@ Done on 2026-12-24 on the laptop above, plugged in, in Chrome.
 | Triangles | 250,000 | 245,195 idle, 212,213 at the stove |
 | One chore | 2 minutes | worktops 75 s, dishes 47 s, breakfast 64 s |
 
-- The speed holds only while the computer has time to spare. With other programs using the processor, jogging fell to
-  between 40 and 45 frames a second.
+- The speed was measured on the local build and holds only while the computer has time to spare. With other programs
+  keeping the processor at 70 to 100%, runs of the published site averaged mostly 37 to 60 frames a second, and one
+  stretch of 15 seconds fell below 10. The picture was then 1,680 pixels wide or less, because the game lowers its
+  sharpness by itself. The published site has not been measured at full sharpness on a quiet computer.
 - A script with a mouse played the chores, from the title to June's thank-you. It knows where everything is, so it says
   nothing about how long a first-timer needs.
 - No real phone was tried. A phone-sized window in Chrome was.
@@ -312,5 +314,6 @@ The play-through found one fault. The title slides away downwards and left 337 p
 scroll there by itself to show a button that was still sliding in, and the whole game sat too high. `.page` now clips
 what hangs over its edge, and a test tries to scroll it.
 
-Vercel tells the browser to ask for every file again on each visit. Hashed files could be kept for a year, but a "not
-found" answer during a new release could then be kept for a year too, so this stays as it is.
+For about 3 seconds during a release the page can name code that is not there yet. It was seen in 2 of 49 looks while this
+check was published. A player who arrives then gets the "tidybit did not load" message and can try again. For the same
+reason hashed files are not kept for a year: a "not found" answer could be kept as long.
