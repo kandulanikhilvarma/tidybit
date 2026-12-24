@@ -53,7 +53,7 @@ export function WipeHint({ stage }: { stage: Stage }) {
 
       const { awake } = usePanel.getState();
       if (!awake) lookAt = now + SETTLED * 1000;
-      const useful = awake && !counters.over && !view.work && !errand?.wipe && !errand?.wash
+      const useful = awake && !counters.over && !view.work && !errand?.wipe && !errand?.job
         && (counters.work.wipes === 0 || motion.z < NEAR);
       if (shown) {
         shown = useful && fits();

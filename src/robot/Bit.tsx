@@ -197,7 +197,7 @@ export function Bit({ stage }: { stage: Stage }) {
     const { errand } = stage;
     const way = errand && follow(errand.route, m);
     const wiping = errand && !way ? errand.wipe : null;
-    const washing = Boolean(errand?.wash && !way);
+    const working = Boolean(errand?.job && !way);
     if (wiping) {
       const spot = errand!.touch!;
       if (pointer.held) {
@@ -211,20 +211,20 @@ export function Bit({ stage }: { stage: Stage }) {
       s.wipeHand = handFor(spot.x, s.wipeHand);
       view.work = { x: spot.x, hand: s.wipeHand };
       s.rested = 0;
-    } else if (washing) {
+    } else if (working) {
       s.drag.release();
       s.wipeHand = null;
-      view.work = { x: stage.bench.x, hand: 'left', close: stage.bench.close };
+      view.work = { x: stage.bench.x, hand: stage.bench.hand, close: stage.bench.close };
       s.rested = 0;
     } else {
       s.drag.release();
       s.wipeHand = null;
       s.rested += dt;
-      if (driven || (errand && !errand.wipe && !errand.wash) || s.rested > LINGER) view.work = null;
+      if (driven || (errand && !errand.wipe && !errand.job) || s.rested > LINGER) view.work = null;
     }
     const steps = wiping
       ? shuffle(m, errand!.touch!, s.wipeHand!)
-      : washing ? sidle(m, stage.bench.stand, (m.x - stage.bench.x) * 0.45) : null;
+      : working ? sidle(m, stage.bench.stand, (m.x - stage.bench.x) * 0.45) : null;
     const input = steps ? { ...steps, jog: false, hop: keys.hop } : {
       x: way ? way.x : aheadX * keys.forward - aheadZ * keys.right,
       z: way ? way.z : aheadZ * keys.forward + aheadX * keys.right,
@@ -241,7 +241,7 @@ export function Bit({ stage }: { stage: Stage }) {
     if (s.stuck > 0.7) errand!.route.length = 0;
     if (errand && !way) {
       s.touching += dt;
-      if ((!errand.touch && !washing) || (errand.touch && s.touching > TOUCH_TIME && !pointer.held)) stage.errand = null;
+      if ((!errand.touch && !working) || (errand.touch && s.touching > TOUCH_TIME && !pointer.held)) stage.errand = null;
     } else {
       s.touching = 0;
     }
@@ -299,7 +299,7 @@ export function Bit({ stage }: { stage: Stage }) {
     s.idle = busy || speed > 0.05 ? 0 : s.idle + dt;
     if (s.flash && (s.flash.left -= dt) <= 0) s.flash = null;
     const act = stage.mood === 'curious' && !s.flash ? idleAct(s.idle) : null;
-    const mood = s.flash?.mood ?? act?.mood ?? ((wiping || washing) && stage.mood === 'curious' ? 'focused' : stage.mood);
+    const mood = s.flash?.mood ?? act?.mood ?? ((wiping || working) && stage.mood === 'curious' ? 'focused' : stage.mood);
 
     const cos = Math.cos(m.yaw);
     const sin = Math.sin(m.yaw);
@@ -323,7 +323,7 @@ export function Bit({ stage }: { stage: Stage }) {
     stepSpring(s.sway, shift, 9, 0.9, dt);
     stepSpring(s.bob, stride * 0.022 * Math.min(speed, 2.2), 22, 0.75, dt);
     stepSpring(s.sink, stance.sink + low * 0.42, 11, 0.85, dt);
-    const stretching = washing ? 0.13 : wiping ? clamp(Math.hypot(point.x - m.x, point.z - m.z) - 0.45, 0, 0.5) * 0.5 : 0;
+    const stretching = working ? 0.13 : wiping ? clamp(Math.hypot(point.x - m.x, point.z - m.z) - 0.45, 0, 0.5) * 0.5 : 0;
     stepSpring(s.lean, stance.pitch + low * 0.75 + stretching, 10, 0.75, dt);
     stepSpring(s.roll, stance.roll + clamp(-m.yawRate * speed * 0.012, -0.16, 0.16) - s.sway.x * 0.9, 10, 0.8, dt);
     // The shoulders go along with the scrubbing hand.
@@ -372,7 +372,7 @@ export function Bit({ stage }: { stage: Stage }) {
       const root = arm.shoulder.getWorldPosition(scratch.root);
       const { ahead } = scratch;
       const flatten = busyArm && wiping !== null;
-      const grip = washing && stage.grips[side].on ? stage.grips[side] : null;
+      const grip = working && stage.grips[side].on ? stage.grips[side] : null;
       if (flatten) {
         ahead.set(workX - root.x, 0, workZ - root.z);
         const longest = (sizes.upperArm + sizes.foreArm) * ARM_STRETCH * 0.98;
@@ -442,7 +442,7 @@ export function Bit({ stage }: { stage: Stage }) {
         cloth.down = pressed;
       }
 
-      const curl = -sign * (grip ? 0.32 : busyArm ? 0.15 : s.curl.x);
+      const curl = -sign * (grip ? grip.curl : busyArm ? 0.15 : s.curl.x);
       for (const { part, rest } of arm.fingers) {
         part.quaternion.copy(scratch.curl.setFromAxisAngle(scratch.axis, curl)).multiply(rest);
       }

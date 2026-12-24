@@ -21,6 +21,15 @@ export const STRETCHES: readonly Stretch[] = [
 /** The dish rack. It is made in code, not in Blender, so its place is only written here. */
 export const RACK: Box = { x: -1.62, z: -1.975, halfX: 0.17, halfZ: 0.13 };
 
+/** Breakfast things. They are made in code as well. The pan stands on the free burner at the front of the stove. */
+export const PLATE: Box = { x: 1.83, z: -1.8, halfX: 0.115, halfZ: 0.115 };
+export const BOWL: Box = { x: 2.14, z: -1.8, halfX: 0.112, halfZ: 0.112 };
+export const EGG_BOX: Box = { x: 2.14, z: -2.05, halfX: 0.08, halfZ: 0.05 };
+export const BUTTER: Box = { x: 1.965, z: -2.06, halfX: 0.055, halfZ: 0.04 };
+/** A folded cloth for the whisk and the ladle. */
+export const TOOLS: Box = { x: 2.32, z: -1.79, halfX: 0.062, halfZ: 0.125 };
+export const BURNER = { x: 1.465, z: -1.83, y: 0.932 };
+
 /** What stands on the worktops, plus the basin. Places follow build_worktop_things in kitchen.py. */
 export const THINGS: readonly Box[] = [
   { x: -1, z: -1.98, halfX: 0.37, halfZ: 0.19 },
@@ -31,6 +40,11 @@ export const THINGS: readonly Box[] = [
   { x: -2.04, z: -1.94, halfX: 0.04, halfZ: 0.04 },
   { x: 1.8, z: -2.13, halfX: 0.05, halfZ: 0.05 },
   { x: 2.62, z: -2.0, halfX: 0.11, halfZ: 0.11 },
+  PLATE,
+  BOWL,
+  EGG_BOX,
+  BUTTER,
+  TOOLS,
 ];
 
 export function isCovered(x: number, z: number): boolean {

@@ -3,6 +3,9 @@ import { create } from 'zustand';
 import { createBitSounds, type BitSounds } from '../audio/bitSounds';
 import { HOME_YAW, type Close, type View } from '../camera/FollowCamera';
 import { createBreakfast } from '../chores/counters/breakfast';
+import { BREAKFAST, type BreakfastWork } from '../chores/breakfast/rules';
+import { createCooking, type Cooking } from '../chores/breakfast/cooking';
+import { COOK_STANDS } from '../chores/breakfast/moves';
 import { COUNTERS, type CounterWork } from '../chores/counters/rules';
 import { DISHES, type DishWork } from '../chores/dishes/rules';
 import { createWashing, type Washing } from '../chores/dishes/washing';
@@ -40,8 +43,8 @@ export interface Errand {
   touch: Vector3 | null;
   /** Set when the job is to wipe, to the piece of worktop the cloth stays on. */
   wipe: Stretch | null;
-  /** The job is to wash up, and it lasts until Bit is sent away. */
-  wash?: boolean;
+  /** A job that says itself where Bit stands and what its hands do. It lasts until Bit is sent away. */
+  job?: 'dishes' | 'breakfast';
 }
 
 /** Something for a hand to do. A chore fills it in and Bit's arm follows. */
@@ -54,9 +57,13 @@ export interface Grip {
   /** The way the back of the hand faces. */
   back: Vector3;
   fingers: Vector3;
+  /** How far the fingers close, in radians. */
+  curl: number;
 }
 
-const grip = (): Grip => ({ on: false, tight: false, at: new Vector3(), back: new Vector3(0, 1, 0), fingers: new Vector3(0, 0, -1) });
+export const FLAT_CURL = 0.32;
+
+export const createGrip = (): Grip => ({ curl: FLAT_CURL, on: false, tight: false, at: new Vector3(), back: new Vector3(0, 1, 0), fingers: new Vector3(0, 0, -1) });
 
 export interface Stage {
   readonly motion: Motion;
@@ -72,9 +79,11 @@ export interface Stage {
   readonly counters: Run<CounterWork>;
   readonly dishes: Run<DishWork>;
   readonly washing: Washing;
+  readonly breakfast: Run<BreakfastWork>;
+  readonly cooking: Cooking;
   readonly grips: Readonly<Record<Side, Grip>>;
-  /** Where along the counter a job wants Bit to stand, and what it is working on. */
-  readonly bench: { stand: number; x: number; close: Close };
+  /** Where along the counter a job wants Bit to stand, what it is working on, and which hand is on the open side. */
+  readonly bench: { stand: number; x: number; close: Close; hand: Side };
   /** Where the cloth is. Bit's hand moves it. */
   readonly cloth: { x: number; y: number; z: number; held: boolean; down: boolean };
   /** Something just happened that Bit should show on its face. Bit clears it. */
@@ -88,6 +97,7 @@ export interface Stage {
   send(to: Vector3, touch: boolean): void;
   wipe(at: Vector3, stretch: Stretch): void;
   wash(): void;
+  cook(): void;
   newMess(): void;
   setMood(mood: Mood): void;
   toggleDrawer(): void;
@@ -103,6 +113,7 @@ const ARM_REACH = 0.95;
 export function createStage(boxes: readonly Box[]): Stage {
   const sounds = createBitSounds();
   const dishes = createRun(DISHES);
+  const breakfast = createRun(BREAKFAST);
 
   const stage: Stage = {
     motion: createMotion(),
@@ -116,8 +127,10 @@ export function createStage(boxes: readonly Box[]): Stage {
     counters: createRun(COUNTERS),
     dishes,
     washing: createWashing(() => dishes.work),
-    grips: { left: grip(), right: grip() },
-    bench: { stand: WASH_STAND, x: -1, close: 'hold' },
+    breakfast,
+    cooking: createCooking(() => breakfast.work),
+    grips: { left: createGrip(), right: createGrip() },
+    bench: { stand: WASH_STAND, x: -1, close: 'hold', hand: 'left' },
     cloth: { x: 0, y: 0, z: 0, held: false, down: false },
     react: null,
     get mood() {
@@ -154,17 +167,19 @@ export function createStage(boxes: readonly Box[]): Stage {
       };
     },
     wash() {
-      if (stage.errand?.wash || !stage.washing.next) return;
-      const { motion } = stage;
-      const near = Math.abs(motion.z - COUNTER_STAND) < 0.3 && Math.abs(motion.x - WASH_STAND) < 0.9;
-      const route = near ? [] : findRoute(motion, { x: WASH_STAND, z: COUNTER_STAND }, BODY_RADIUS, boxes);
-      stage.errand = { route, touch: null, wipe: null, wash: true };
+      if (stage.errand?.job !== 'dishes' && stage.washing.next) start('dishes', WASH_STAND);
+    },
+    cook() {
+      const { next } = stage.cooking;
+      if (stage.errand?.job !== 'breakfast' && next) start('breakfast', COOK_STANDS[next]);
     },
     newMess() {
       stage.dirt.reset();
       stage.counters.restart();
       stage.washing.reset();
       stage.dishes.restart();
+      stage.cooking.reset();
+      stage.breakfast.restart();
     },
     setMood(mood) {
       usePanel.setState({ mood });
@@ -182,6 +197,14 @@ export function createStage(boxes: readonly Box[]): Stage {
       usePanel.setState(({ stars }) => ({ stars: !stars }));
     },
   };
+
+  function start(job: NonNullable<Errand['job']>, x: number) {
+    const { motion } = stage;
+    const near = Math.abs(motion.z - COUNTER_STAND) < 0.3 && Math.abs(motion.x - x) < 0.9;
+    const route = near ? [] : findRoute(motion, { x, z: COUNTER_STAND }, BODY_RADIUS, boxes);
+    stage.bench.stand = x;
+    stage.errand = { route, touch: null, wipe: null, job };
+  }
 
   function press(code: string) {
     if (code === 'Tab') return;

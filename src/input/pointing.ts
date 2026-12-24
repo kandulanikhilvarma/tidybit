@@ -31,7 +31,7 @@ export function usePointing(stage: Stage) {
       onPointerMove(event: ThreeEvent<PointerEvent>) {
         event.stopPropagation();
         stage.pointer.target.copy(event.point);
-        if (stage.pointer.held && !stage.errand?.wipe && !stage.errand?.wash && (!sent || sent.distanceTo(event.point) > DRAG)) send(event);
+        if (stage.pointer.held && !stage.errand?.wipe && !stage.errand?.job && (!sent || sent.distanceTo(event.point) > DRAG)) send(event);
       },
       onPointerDown(event: ThreeEvent<PointerEvent>) {
         event.stopPropagation();

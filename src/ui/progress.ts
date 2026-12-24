@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Run } from '../game/chore';
 import { STARS } from '../game/stars';
 
-export type Job = 'counters' | 'dishes';
+export type Job = 'counters' | 'dishes' | 'breakfast';
 
 /** The note stays up this long after a job is finished, so there is time to read it. */
 export const READ_TIME = 7;

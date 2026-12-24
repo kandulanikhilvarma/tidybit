@@ -20,7 +20,7 @@ type Tag = readonly [string, Vector3];
 
 /** What the player can do next with the dishes, and where to write it. */
 function nextStep({ dishes, errand, view, washing }: Stage, waited: number): Tag | null {
-  if (!errand?.wash) return !dishes.over && !view.work && !errand?.wipe ? ['Wash up', SINK_SPOT] : null;
+  if (errand?.job !== 'dishes') return !dishes.over && !view.work && !errand ? ['Wash up', SINK_SPOT] : null;
   if (dishes.work.racked > 0 && waited < STUCK) return null;
   const { phase, dish } = washing;
   if (phase === 'scrub' && dish!.rounds.turned < ROUND) return ['Scrub in circles', DISH_SPOT];
@@ -61,5 +61,5 @@ export function DishHint({ stage }: { stage: Stage }) {
     });
   }, [stage]);
 
-  return <p ref={tag} className="tag" data-shown="false" />;
+  return <p ref={tag} className="tag" data-job="dishes" data-shown="false" />;
 }

@@ -29,6 +29,9 @@ flowchart LR
   washing --> dirt
   dishes --> Bit
   dishes --> chore
+  cooking[breakfast/cooking] --> breakfast[breakfast/Breakfast]
+  breakfast --> Bit
+  breakfast --> chore
   chore --> note[ui/ChoreNote]
 ```
 
@@ -128,7 +131,7 @@ At 75% the remaining grime starts to glow. At 95% the rest goes by itself.
 
 ## Washing up
 
-Five dishes wait in the sink. Pressing the sink gives Bit an errand with `wash` set, and it stays there until the last
+Five dishes wait in the sink. Pressing the sink gives Bit an errand whose `job` is `dishes`, and it stays there until the last
 dish is racked or the player sends Bit away. `dishes/washing.ts` runs one dish at a time and knows nothing about 3D:
 
 | Phase | What happens | Ends when |
@@ -151,6 +154,33 @@ dish is racked or the player sends Bit away. `dishes/washing.ts` runs one dish a
 - `DishHint` puts one tag at a time next to the thing to use. After the first dish it only shows when the player has
   waited four seconds.
 
+## Making breakfast
+
+Pressing the stove, the bowl or the eggs gives Bit an errand whose `job` is `breakfast`. `breakfast/cooking.ts` runs the
+recipe and knows nothing about 3D:
+
+| Phase | What happens | Ends when |
+| --- | --- | --- |
+| `egg` | Bit takes an egg from the box | It is over the bowl |
+| `crack` | One press knocks the egg on the rim, the next opens it | It is open |
+| `open`, `shells` | The yolk drops in and the shells go back in the box | There are two eggs in the bowl |
+| `whisk` | The whisk follows the pointer round the bowl | It has gone 1.6 m through the batter |
+| `scoop` | Bit fills the ladle | It is over the pan |
+| `pour` | Batter runs for as long as the player holds | The ladle is empty, or the player lets go after at least 0.3 of it |
+| `cook` | The side that is down browns | The player flips or serves the pancake |
+| `toss` | The pancake turns over in the air | It lands |
+| `serve` | Bit tips the pan over the plate | The pancake lands, and Bit scoops the next one |
+| `butter` | A piece of butter goes on the third pancake | Bit cheers |
+
+- The first side is golden after 4.5 seconds and the second after 3. A side is pale below 0.85 of that and burnt at twice it.
+- A press on the pan, or a drag upwards, flips. A quick drag sends the pancake high. Its speed is measured from the last
+  moment the hand was still, so resting on the pan first does not spoil it.
+- Pressing the plate or dragging to the right serves.
+- Walking off keeps the eggs, the batter and the finished pancakes.
+- `moves.ts` says where the pan, tools, pancakes and hands are at each moment. `shapes.ts` builds them, `paints.ts` holds the
+  browning, bubbles, swirl and steam, and `Breakfast.tsx` draws them before `Bit` in the frame.
+- The camera has its own lens for the stove. On a narrow screen it stands further back, so the face, pan and plate all fit.
+
 ## Chores and stars
 
 A chore is a plain object: a name, a fresh `start()` state, a test for when it is `over`, and one goal for each
@@ -158,11 +188,11 @@ star. `createRun` in `game/chore.ts` plays it. The chore's code writes what happ
 `run.check()`, which hands back any star just earned. Nothing in `src/game` or a `rules.ts` file knows about 3D,
 sound or the page.
 
-| Star | Means | On the worktops | At the sink |
-| --- | --- | --- | --- |
-| Done | The job is finished. Always given | 75% clean | All 5 in the rack |
-| Neat | It meets the standard in the game plan | 95% clean | No spots, nothing chipped |
-| Flourish | It was done with style | 8 wipes or fewer. One press is one wipe, if it took something off | Every dish scrubbed once round, one way |
+| Star | Means | On the worktops | At the sink | At the stove |
+| --- | --- | --- | --- | --- |
+| Done | The job is finished. Always given | 75% clean | All 5 in the rack | 3 pancakes on the plate |
+| Neat | It meets the standard in the game plan | 95% clean | No spots, nothing chipped | Every side golden, none pale or burnt |
+| Flourish | It was done with style | 8 wipes or fewer. One press is one wipe, if it took something off | Every dish scrubbed once round, one way | Every pancake tossed high |
 
 - Stars come in order, so a sloppy job gets no flourish however quick it was.
 - Flourish is decided only when the chore is over, because style can still slip before then.
@@ -203,3 +233,8 @@ The dishes bring the kitchen to 230,595 triangles in 80 draw calls. They were me
 programs keeping the processor at 100%, so only the comparison counts: wiping averaged 37.9 frames a second both with
 the dishes and in the version before them, and washing averaged 42.7. The dishes have not been measured on an idle
 computer yet.
+
+Breakfast brings it to 247,499 triangles in 101 draw calls at the end of a run, so the kitchen is close to its limit and
+anything new has to replace something. Measured on 2026-12-24 at 1920 by 1080, plugged in, with a render running on the same
+computer: 59.3 frames a second standing at the stove and 60.2 whisking. The version before it, measured just before and
+just after, averaged 59.5 and 46.7 standing in the same place, so the other program can cost more than breakfast does.

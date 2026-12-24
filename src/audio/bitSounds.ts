@@ -1,3 +1,4 @@
+import type { Event as CookEvent } from '../chores/breakfast/cooking';
 import type { Event as DishEvent } from '../chores/dishes/washing';
 import type { Mood } from '../robot/face';
 
@@ -37,6 +38,12 @@ export interface BitSounds {
   water(flow: number): void;
   /** The small sounds of picking up, rinsing and racking a dish. */
   dish(event: DishEvent): void;
+  /** Wires going round in a bowl. Batter sounds thicker the more it is mixed. */
+  whisk(speed: number, mixed: number): void;
+  /** Something frying, from 0 to 1. It crackles harder when it burns. */
+  sizzle(level: number, smoke: number): void;
+  /** The small sounds of eggs, pancakes and butter. */
+  cook(event: CookEvent): void;
   /** One bell for each star after `from` up to `to`, each higher than the last. */
   stars(from: number, to: number, delay: number): void;
   toggleMute(): boolean;
@@ -83,6 +90,13 @@ export function createBitSounds(): BitSounds {
   const stream = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 1500 });
   const streamGain = new GainNode(ctx, { gain: 0 });
   cloth.connect(stream).connect(streamGain).connect(master);
+
+  const wires = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 2400, Q: 2.2 });
+  const wiresGain = new GainNode(ctx, { gain: 0 });
+  cloth.connect(wires).connect(wiresGain).connect(master);
+  const fry = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 3600 });
+  const fryGain = new GainNode(ctx, { gain: 0 });
+  cloth.connect(fry).connect(fryGain).connect(master);
 
   // Browsers keep sound off until the player does something.
   const listeners = new AbortController();
@@ -204,6 +218,55 @@ export function createBitSounds(): BitSounds {
         china(2300, 0.2);
         china(1910, 0.12, now + 0.05);
       }
+    },
+    whisk(speed, mixed) {
+      const beat = Math.min(speed / 0.7, 1);
+      const now = ctx.currentTime;
+      // The wires hit the side of the bowl twice in each turn.
+      wiresGain.gain.setTargetAtTime(beat * (0.13 + 0.07 * Math.sin(now * 26)), now, 0.02);
+      wires.frequency.setTargetAtTime(2700 - mixed * 1300 + beat * 400, now, 0.04);
+    },
+    sizzle(level, smoke) {
+      const now = ctx.currentTime;
+      fryGain.gain.setTargetAtTime(level * (0.035 + smoke * 0.05) * (0.7 + Math.random() * 0.6), now, 0.04);
+      fry.frequency.setTargetAtTime(3900 - smoke * 1500, now, 0.1);
+    },
+    cook(event) {
+      if (!awake()) return;
+      const now = ctx.currentTime;
+      const iron = (peak: number, at = now) => {
+        tone('triangle', 410, 402, 0.3, peak, at);
+        tone('sine', 1130, 1120, 0.16, peak * 0.45, at);
+      };
+      if (event === 'egg') noise('lowpass', 800, 0.08, 0.1);
+      if (event === 'knock') {
+        noise('bandpass', 2900, 0.035, 0.42);
+        tone('sine', 980, 900, 0.14, 0.12);
+      }
+      if (event === 'open') [0, 0.04, 0.09].forEach((at) => noise('highpass', 3000 + Math.random() * 1500, 0.025, 0.22, now + at));
+      if (event === 'plop') {
+        tone('sine', 420, 150, 0.12, 0.3);
+        noise('lowpass', 500, 0.08, 0.16);
+      }
+      if (event === 'whisked') tone('sine', note(4), note(7), 0.2, 0.12);
+      if (event === 'scoop') tone('sine', 300, 190, 0.16, 0.14);
+      if (event === 'poured') noise('highpass', 4200, 0.35, 0.1);
+      if (event === 'golden') [5, 7].forEach((degree, i) => tone('sine', note(degree), note(degree), 0.45, 0.08, now + i * 0.09));
+      if (event === 'soon') [0, 0.12].forEach((at) => tone('triangle', note(2), note(1), 0.09, 0.12, now + at));
+      if (event === 'toss') {
+        noise('bandpass', 1300, 0.2, 0.2);
+        iron(0.05);
+      }
+      if (event === 'land') {
+        tone('sine', 170, 80, 0.12, 0.4);
+        noise('highpass', 3400, 0.4, 0.13);
+      }
+      if (event === 'serve') iron(0.07);
+      if (event === 'served') {
+        tone('sine', 150, 84, 0.1, 0.3);
+        tone('sine', 1420, 1412, 0.35, 0.05);
+      }
+      if (event === 'butter') tone('sine', note(6), note(8), 0.16, 0.12);
     },
     stars(from, to, delay) {
       if (!awake()) return;

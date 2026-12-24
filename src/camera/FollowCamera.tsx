@@ -5,7 +5,7 @@ import type { Side } from '../robot/gait';
 import { angleDelta, type Motion } from '../robot/motion';
 
 /** Small jobs in the hands: something held in one place, or carried from there to the rack. */
-export type Close = 'hold' | 'carry';
+export type Close = 'hold' | 'carry' | 'stove';
 
 /** Which way the camera looks. 0 looks along +z. */
 export interface View {
@@ -34,10 +34,12 @@ const WORK_NARROW = { distance: 4.5, y: 1.06, least: 0.34, most: 0.44 };
 const CLOSE_WIDE = {
   hold: { distance: 2.35, y: 1.2, least: 0.02, most: 0.25 },
   carry: { distance: 2.45, y: 1.2, least: 0.05, most: 0.2 },
+  stove: { distance: 2.45, y: 1.26, least: 0.12, most: 0.26 },
 };
 const CLOSE_NARROW = {
   hold: { distance: 3.3, y: 1.14, least: 0.2, most: 0.3 },
   carry: { distance: 3.9, y: 1.14, least: 0.26, most: 0.32 },
+  stove: { distance: 4.6, y: 1.12, least: 0.38, most: 0.42 },
 };
 /** How far to each side the camera can go: up to the wall, and not behind the fridge. */
 const ROOM_RIGHT = 2.85;

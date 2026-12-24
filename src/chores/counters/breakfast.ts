@@ -22,8 +22,8 @@ function paintBreakfast(map: DirtMap, amount: Float32Array, stains: Uint8Array):
   smear(-1.85, -1.82, 0.36, 0.2);
   smear(-0.25, -1.86, 0.5, 0.26);
   smear(0.55, -1.82, 0.42, 0.18);
-  smear(2.05, -1.9, 0.42, 0.26);
-  smear(2.65, -1.78, 0.36, 0.15);
+  smear(2.5, -1.88, 0.3, 0.24);
+  smear(2.78, -1.78, 0.26, 0.15);
 
   ring(-1.78, -1.84, 0.043, COFFEE);
   ring(-1.71, -1.8, 0.043, COFFEE);
@@ -41,9 +41,9 @@ function paintBreakfast(map: DirtMap, amount: Float32Array, stains: Uint8Array):
   splat(0.75, -1.83, 0.022, JAM, 4);
   splat(-0.36, -1.76, 0.05, COFFEE, 6);
 
-  splat(2.3, -1.82, 0.066, JUICE, 8);
-  splat(1.8, -1.79, 0.034, JAM, 6);
-  crumbs(2.62, -1.78, 0.09, 22);
-  ring(2.05, -1.95, 0.045, COFFEE);
+  splat(2.52, -1.8, 0.066, JUICE, 8);
+  splat(2.86, -2.03, 0.034, JAM, 6);
+  crumbs(2.64, -1.77, 0.09, 22);
+  ring(2.37, -2.0, 0.045, COFFEE);
   splat(2.86, -1.88, 0.03, JUICE, 4);
 }

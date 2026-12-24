@@ -295,14 +295,15 @@ test('keeps inside the drawing budget', async ({ page }) => {
   expect(triangles).toBeLessThanOrEqual(250_000);
 });
 
+/** Where a point in the room shows on the page. */
+const spotAt = (page: Page, x: number, y: number, z: number) =>
+  page.evaluate(([x, y, z]) => {
+    const { pointer, camera } = window.stage;
+    const at = pointer.target.clone().set(x!, y!, z!).project(camera!);
+    return [((at.x + 1) / 2) * innerWidth, ((1 - at.y) / 2) * innerHeight] as const;
+  }, [x, y, z]);
+
 test.describe('dishes', () => {
-  /** Where a point in the room shows on the page. */
-  const spotAt = (page: Page, x: number, y: number, z: number) =>
-    page.evaluate(([x, y, z]) => {
-      const { pointer, camera } = window.stage;
-      const at = pointer.target.clone().set(x!, y!, z!).project(camera!);
-      return [((at.x + 1) / 2) * innerWidth, ((1 - at.y) / 2) * innerHeight] as const;
-    }, [x, y, z]);
   /** Where a point on the dish in Bit's hand shows on the page. */
   const onDish = async (page: Page, x: number, z: number) => {
     const pose = await page.evaluate(() => ({ ...window.stage.washing.dish!.pose }));
@@ -340,7 +341,7 @@ test.describe('dishes', () => {
 
   test('washes a dish by hand from the sink to the rack', async ({ page }) => {
     test.slow();
-    const tag = page.locator('.tag');
+    const tag = page.locator('.tag[data-job=dishes]');
     await expect(tag).toHaveText('Wash up');
     await start(page);
     await expect(tag).toHaveText('Scrub in circles');
@@ -386,5 +387,112 @@ test.describe('dishes', () => {
     await page.keyboard.press('KeyS', { delay: 500 });
     expect(await page.evaluate(() => [window.stage.washing.phase, window.stage.washing.dishes[0]!.place])).toEqual(['idle', 'sink']);
     expect(await page.evaluate(() => window.stage.washing.dishes[0]!.dirt.cleanFraction())).toBe(before);
+  });
+});
+
+test.describe('breakfast', () => {
+  const PAN = [1.465, 0.96, -1.83] as const;
+  const BOWL = [2.14, 0.98, -1.8] as const;
+  const reach = (page: Page, phase: string) =>
+    page.waitForFunction((phase) => window.stage.cooking.phase === phase, phase);
+  const start = async (page: Page) => {
+    await page.mouse.click(...await spotAt(page, 1.465, 0.98, -1.8));
+    await reach(page, 'crack');
+    await page.waitForTimeout(900);
+  };
+  const crack = async (page: Page) => {
+    for (let egg = 1; egg <= 2; egg++) {
+      await reach(page, 'crack');
+      await page.mouse.click(...await spotAt(page, ...BOWL));
+      await page.waitForFunction(() => window.stage.cooking.knocked);
+      await page.waitForTimeout(400);
+      await page.mouse.click(...await spotAt(page, ...BOWL));
+      await page.waitForFunction((egg) => window.stage.cooking.cracked === egg, egg);
+    }
+  };
+  const whisk = async (page: Page) => {
+    await reach(page, 'whisk');
+    await page.waitForTimeout(900);
+    const round = await page.evaluate(() => {
+      const { pointer, camera } = window.stage;
+      return Array.from({ length: 10 }, (_, i) => {
+        const a = (i / 10) * Math.PI * 2;
+        const at = pointer.target.clone().set(2.14 + Math.cos(a) * 0.045, 0.95, -1.8 + Math.sin(a) * 0.045).project(camera!);
+        return [((at.x + 1) / 2) * innerWidth, ((1 - at.y) / 2) * innerHeight] as const;
+      });
+    });
+    await page.mouse.move(...round[0]!);
+    await page.mouse.down();
+    for (let i = 0; i < 400 && await page.evaluate(() => window.stage.cooking.phase === 'whisk'); i++) {
+      await page.mouse.move(...round[i % 10]!);
+    }
+    await page.mouse.up();
+  };
+  const pour = async (page: Page) => {
+    await reach(page, 'pour');
+    await page.mouse.move(...await spotAt(page, ...PAN));
+    await page.mouse.down();
+    await reach(page, 'cook');
+    await page.mouse.up();
+  };
+  const golden = (page: Page) => page.waitForFunction(() => {
+    const { cake, phase } = window.stage.cooking;
+    return phase === 'cook' && cake !== null && cake.sides[cake.down] >= 1;
+  });
+
+  test('makes a golden pancake from two eggs', async ({ page }) => {
+    test.slow();
+    const tag = page.locator('.tag[data-job=breakfast]');
+    await expect(tag).toHaveAttribute('data-shown', 'true');
+    await start(page);
+    await expect(page.locator('.note')).toContainText('0 of 2 eggs cracked');
+    await crack(page);
+    await whisk(page);
+    await pour(page);
+    await golden(page);
+    const [x, y] = await spotAt(page, ...PAN);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let k = 1; k <= 3; k++) await page.mouse.move(x, y - k * 45);
+    await page.mouse.up();
+    await page.waitForFunction(() => window.stage.cooking.cake?.flips === 1);
+    await golden(page);
+    await page.mouse.click(...await spotAt(page, 1.83, 0.93, -1.8));
+    await page.waitForFunction(() => window.stage.breakfast.work.served === 1);
+    expect(await page.evaluate(() => window.stage.breakfast.work)).toMatchObject({ served: 1, pale: 0, burnt: 0 });
+    await expect(page.locator('.note')).toContainText('1 of 3 pancakes made');
+    const { calls, triangles } = await page.evaluate(() => window.stage.renderer!.info.render);
+    expect(calls).toBeLessThanOrEqual(150);
+    expect(triangles).toBeLessThanOrEqual(250_000);
+  });
+
+  test('keeps the eggs in the bowl when Bit is sent away', async ({ page }) => {
+    test.slow();
+    await start(page);
+    await crack(page);
+    await reach(page, 'whisk');
+    await page.keyboard.press('KeyS', { delay: 500 });
+    expect(await page.evaluate(() => [window.stage.cooking.phase, window.stage.cooking.cracked, window.stage.errand])).toEqual(['idle', 2, null]);
+    await page.getByRole('button', { name: 'New mess' }).click();
+    expect(await page.evaluate(() => window.stage.cooking.cracked)).toBe(0);
+  });
+
+  test("keeps Bit's face and the plate on a phone screen", async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.stage.cook());
+    await reach(page, 'crack');
+    await page.waitForTimeout(900);
+    await crack(page);
+    await whisk(page);
+    await pour(page);
+    await page.waitForTimeout(2000);
+    const [head, plate] = await page.evaluate(() => {
+      const { scene, camera, pointer } = window.stage;
+      const across = (at: typeof pointer.target) => ((at.project(camera!).x + 1) / 2) * innerWidth;
+      return [across(scene!.getObjectByName('head')!.getWorldPosition(pointer.target.clone())), across(pointer.target.clone().set(1.93, 0.92, -1.8))];
+    });
+    expect(head).toBeGreaterThan(40);
+    expect(plate).toBeLessThan(390);
   });
 });

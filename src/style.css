@@ -196,6 +196,7 @@ kbd {
 /* The dish rack stands where the note would be. */
 @media (min-width: 901px) {
   .note[data-job='dishes'] { right: var(--gap); left: auto; width: 380px; }
+  .note[data-job='breakfast'] { width: 390px; }
 }
 
 @media (max-width: 900px) {

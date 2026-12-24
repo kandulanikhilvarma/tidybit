@@ -1,7 +1,7 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Euler, Group, InstancedMesh, Matrix4, Mesh, Object3D, Plane, Quaternion, Raycaster, Vector3 } from 'three';
-import { usePanel, type Stage } from '../../app/stage';
+import { createGrip, FLAT_CURL, usePanel, type Stage } from '../../app/stage';
 import { READ_TIME, showProgress, useProgress } from '../../ui/progress';
 import { RACK } from '../../world/worktop';
 import { RADIUS, type Shape } from './meals';
@@ -83,6 +83,7 @@ export function Dishes({ stage }: { stage: Stage }) {
     spongeUp: new Vector3(0, 1, 0),
     flow: 0,
     ray: new Raycaster(),
+    idle: { left: createGrip(), right: createGrip() },
     speed: 0,
     finished: 99,
     lastX: 0,
@@ -92,12 +93,13 @@ export function Dishes({ stage }: { stage: Stage }) {
   // Before Bit moves, so its hands and the dish belong to the same moment.
   useFrame((frame, delta) => {
     const dt = clamp(delta, 0.001, 0.1);
-    const { washing, motion, errand, grips, bench, pointer, sounds } = stage;
+    const { washing, motion, errand, bench, pointer, sounds } = stage;
+    const mine = errand?.job === 'dishes';
     const now = frame.clock.elapsedTime;
     const { matrix, spin, euler, spot, up, plane, hit, dummy } = scratch;
 
     // --- what the player does ---
-    const atSink = Boolean(errand?.wash) && errand!.route.length === 0 && Math.abs(motion.x - bench.stand) < 0.35;
+    const atSink = mine && errand.route.length === 0 && Math.abs(motion.x - bench.stand) < 0.35;
     s.ray.setFromCamera(frame.pointer, frame.camera);
     const { ray } = s.ray;
     let aim: { x: number; z: number } | null = null;
@@ -119,14 +121,17 @@ export function Dishes({ stage }: { stage: Stage }) {
     const dish = washing.dish;
 
     // --- where Bit stands and what the hands do ---
-    if (dish) {
+    if (dish && mine) {
+      bench.hand = 'left';
       const goal = dish.place === 'hand' ? dish.pose.x : HOLD.x;
       bench.stand = clamp(goal + ASIDE, STAND.least, STAND.most);
       // The camera turns to the rack while the water still runs, so that it stands still once the player drags.
       bench.close = phase === 'rack' || (phase === 'rinse' && time > 0.7) ? 'carry' : 'hold';
       bench.x = bench.close === 'carry' ? RACK.x : HOLD.x;
     }
-    const { left, right } = grips;
+    // The hands belong to whichever job Bit is on.
+    const { left, right } = mine ? stage.grips : s.idle;
+    left.curl = right.curl = FLAT_CURL;
     left.on = dish !== null;
     left.tight = dish?.place === 'hand';
     if (dish) {
@@ -249,12 +254,12 @@ export function Dishes({ stage }: { stage: Stage }) {
     s.finished += dt;
     const { work } = stage.view;
     const reading = dishes.over && s.finished < READ_TIME && useProgress.getState().job === 'dishes';
-    showProgress('dishes', dishes, work ? Boolean(work.close) : reading, dishes.over ? 'All washed' : `${dishes.work.racked} of ${DISH_COUNT} washed`);
+    showProgress('dishes', dishes, mine ? Boolean(work?.close) : reading, dishes.over ? 'All washed' : `${dishes.work.racked} of ${DISH_COUNT} washed`);
   }, -1);
 
   const press = (event: ThreeEvent<PointerEvent>) => {
     if (event.button !== 0) return;
-    const working = Boolean(stage.errand?.wash);
+    const working = stage.errand?.job === 'dishes';
     if (!working && !stage.washing.next) return;
     event.stopPropagation();
     stage.pointer.held = true;
@@ -267,7 +272,7 @@ export function Dishes({ stage }: { stage: Stage }) {
   };
   const pressWork = (event: ThreeEvent<PointerEvent>) => {
     const onRack = event.point.x < BASIN.x0;
-    if (stage.errand?.wash && (!onRack || stage.washing.phase === 'rack')) press(event);
+    if (stage.errand?.job === 'dishes' && (!onRack || stage.washing.phase === 'rack')) press(event);
   };
 
   return (

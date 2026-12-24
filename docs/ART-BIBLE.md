@@ -46,6 +46,12 @@ Cream plates with one painted band each: cobalt for plates, butter for saucers, 
 little larger than real ones, because the player looks at them across a whole robot. Foam is chunky, like the
 clouds outside. The sponge rests beside the dish between strokes, so what is left to scrub stays in view.
 
+![Bit tossing a pancake](../art/concepts/breakfast.png)
+
+Breakfast is a cream bowl with a teal outside, a black iron pan and a folded coral cloth with the whisk and ladle on it.
+Colour tells the player when to act: batter is pale cream, golden is close to the wood, burnt is nearly black. Eggs,
+whisk and pancakes are larger than real ones, and Bit holds them in its fingertips so the glove does not hide them.
+
 ## Wordmark
 
 `tidybit`, lowercase, drawn as our own strokes in `src/ui/Wordmark.tsx`. The two dots over the i's are

@@ -9,13 +9,15 @@ A cozy game about a tall house robot and a lot of mess.
 You drive Bit around a home and do the chores: dishes, laundry, watering, and looking after the people
 who live there. It runs in the browser.
 
-**Where it is now:** Bit walks around the kitchen, wipes breakfast off the worktops and washes the dishes, for up
-to three stars each. Making breakfast comes next.
+**Where it is now:** Bit walks around the kitchen, wipes the worktops, washes the dishes and makes
+pancakes, for up to three stars each. More sound comes next.
 The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 
 ![Bit wiping flour and jam off the worktop](art/concepts/wiping.png)
 
 ![Bit scrubbing a soapy plate at the sink, with more dishes in the water](art/concepts/dishes.png)
+
+![Bit tossing a pancake at the cobalt stove](art/concepts/breakfast.png)
 
 ![Bit cheering at a clean worktop, with three stars on the chore note](art/concepts/stars.png)
 
@@ -32,6 +34,7 @@ The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 | Click or tap a thing | Go and touch it |
 | Hold and drag on a worktop | Wipe it with a cloth |
 | Click the sink | Wash the dishes: scrub in circles, press the tap, drag to the rack |
+| Click the stove | Make breakfast: crack, whisk, pour, flick up to flip, press the plate to serve |
 | R | Put the mess back |
 | Right drag | Look around |
 | E | Belly drawer |
@@ -51,7 +54,7 @@ pnpm dev
 | Command | Does |
 | --- | --- |
 | `pnpm build` | Checks types and builds into `dist` |
-| `pnpm test` | Tests the movement, wiping, dish and star rules |
+| `pnpm test` | Tests the movement, wiping, dish, breakfast and star rules |
 | `pnpm play` | Plays the built game in Chrome (run `pnpm build` first) |
 
 To rebuild the models, install Blender 5.3 and follow the notes at the top of

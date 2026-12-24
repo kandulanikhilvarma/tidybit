@@ -120,7 +120,7 @@ describe('the breakfast mess', () => {
 describe('the worktop', () => {
   it('knows bare wood from the basin, the stove and the floor', () => {
     expect(stretchAt(-0.3, 0.9, -1.8)).toBe(STRETCHES[0]);
-    expect(stretchAt(2.2, 0.9, -1.8)).toBe(STRETCHES[1]);
+    expect(stretchAt(2.5, 0.9, -1.8)).toBe(STRETCHES[1]);
     expect(stretchAt(-1, 0.9, -1.98)).toBeNull();
     expect(stretchAt(1.3, 0.9, -1.9)).toBeNull();
     expect(stretchAt(-0.3, 0.5, -1.65)).toBeNull();
