@@ -6,22 +6,25 @@ import { FollowCamera } from '../camera/FollowCamera';
 import { KITS } from '../chores/kits';
 import { SmoothEdges } from '../camera/SmoothEdges';
 import { Tour } from '../camera/Tour';
+import { CARDS } from '../game/chores';
 import { whenIs } from '../game/day';
 import { Hearing } from '../audio/Hearing';
 import { Bit } from '../robot/Bit';
 import { ChoreNote } from '../ui/ChoreNote';
 import { DayNote } from '../ui/DayNote';
+import { DoorTag } from '../ui/DoorTag';
 import { Evening } from '../ui/Evening';
 import { Morning } from '../ui/Morning';
 import { Notice } from '../ui/Notice';
 import { SettingsPanel } from '../ui/SettingsPanel';
 import { Title } from '../ui/Title';
-import { Kitchen } from '../world/Kitchen';
+import { House } from '../world/House';
+import { InPlace } from '../world/Room';
 import { Catch, Opening } from './Opening';
 import { usePanel, type Stage } from './stage';
 
 export function App({ stage }: { stage: Stage }) {
-  const { awake, ready, time, save, drawerOpen, noting, settling } = usePanel();
+  const { awake, ready, place, crossing, time, save, drawerOpen, noting, settling } = usePanel();
   const [sharpness, setSharpness] = useState(() => Math.min(window.devicePixelRatio, 1.5));
 
   return (
@@ -41,8 +44,8 @@ export function App({ stage }: { stage: Stage }) {
           {/* A slow computer gets a slightly softer picture instead of a jerky one. */}
           <PerformanceMonitor bounds={() => [50, 60]} onDecline={() => setSharpness((now) => Math.max(0.75, now - 0.125))} />
           <Suspense fallback={null}>
-            <Kitchen stage={stage} />
-            {KITS.map(({ id, Scene }) => <Scene key={id} stage={stage} />)}
+            <House stage={stage} />
+            {KITS.map(({ id, Scene }) => <InPlace key={id} place={CARDS[id].place}><Scene stage={stage} /></InPlace>)}
             <Bit stage={stage} />
             <Hearing stage={stage} />
             {time === 'day' ? <FollowCamera motion={stage.motion} view={stage.view} title={!awake} /> : <Tour stage={stage} />}
@@ -51,6 +54,7 @@ export function App({ stage }: { stage: Stage }) {
           </Suspense>
         </Canvas>
       </Catch>
+      <div className="cover" data-shut={crossing} />
 
       <header className="bar" inert={time !== 'day'}>
         {awake ? (
@@ -89,7 +93,8 @@ export function App({ stage }: { stage: Stage }) {
 
       <Title stage={stage} />
 
-      {KITS.map(({ id, Hint }) => <Hint key={id} stage={stage} />)}
+      {KITS.filter(({ id }) => CARDS[id].place === place).map(({ id, Hint }) => <Hint key={id} stage={stage} />)}
+      <DoorTag stage={stage} />
       <DayNote stage={stage} />
       <ChoreNote stage={stage} />
       <Evening stage={stage} />

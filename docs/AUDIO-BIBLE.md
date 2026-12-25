@@ -57,6 +57,9 @@ Textures are two seconds long and are played slower or faster with the hand.
 a wash that loses its brightness first. A new room needs five numbers. The fridge, clock and window get louder
 as Bit walks up to them.
 
+A door opens with a latch and a breath of air, and shuts with a soft thud and the latch. In another room the kitchen's
+fridge, clock and window are as far away as they would be in a real house. The living room and bathroom still use the kitchen's echo.
+
 ## Measured levels
 
 Rendered to files at the starting volumes and measured with ffmpeg's loudness meter (LUFS, closer to 0 is louder):

@@ -30,11 +30,14 @@ PALETTE = json.loads((ROOT / "src/world/kitchen-palette.json").read_text())
 SLOT = {paint["name"]: i for i, paint in enumerate(PALETTE)}
 
 HALF_W, HALF_D, WALL_H = 3.0, 2.3, 2.7
+NAME = "kitchen"
 FRONT = 1.68  # face of the cabinets
 TOP = 0.90
 WINDOW = (-1.8, -0.2, 1.1, 2.2)
 STOVE = (0.95, 1.65)
 SINK = (-1.36, -0.64, 1.80, 2.16)
+DOORS = ((-1, -1.10, -0.10),)  # which side wall, and from where to where along it. DOORS in src/game/house.ts agrees.
+DOOR_H = 2.05
 SUN = Vector((-2.2, -3.0, 4.4))  # same direction as the light in src/world/Kitchen.tsx
 MAP_SPAN = 9.3
 LIGHT_RANGE = 1.6  # brightest light the 8-bit images can hold
@@ -124,10 +127,7 @@ def build_walls():
         return sheet("plaster", [(a, y, low), (b, y, low), (b, y, high), (a, y, high)])
 
     parts = [wall(-HALF_W, -2.2, 0, WALL_H), wall(-2.2, x0, 1.5, WALL_H), wall(x1, HALF_W, 1.5, WALL_H), wall(x0, x1, z1, WALL_H)]
-    for side in (-1, 1):
-        x = side * HALF_W
-        near, far = (-HALF_D, HALF_D) if side < 0 else (HALF_D, -HALF_D)
-        parts.append(sheet("plaster", [(x, near, 0), (x, far, 0), (x, far, WALL_H), (x, near, WALL_H)]))
+    parts += side_walls()
     tiles = []
     for row in range(6):
         for column in range(52):
@@ -137,13 +137,71 @@ def build_walls():
             paint = "cobalt" if row == 5 else f"tile{dice.choice((1, 1, 2, 3))}"
             tiles.append((paint, u, u + 0.1, v, v + 0.1))
     parts += studs(tiles, lambda u, v, d: (u, y - 0.008 + d * 2, v), 0.0035)
+    return node("walls", parts + capping())
+
+
+def beside_doors(side, start, end):
+    """The stretches of a side wall that no door takes up."""
+    stretches = []
+    for _, y0, y1 in sorted(door for door in DOORS if door[0] == side):
+        stretches.append((start, y0))
+        start = y1
+    return stretches + [(start, end)]
+
+
+def side_walls():
+    parts = []
+    for side in (-1, 1):
+        x = side * HALF_W
+
+        def wall(a, b, low, high):
+            near, far = (a, b) if side < 0 else (b, a)
+            parts.append(sheet("plaster", [(x, near, low), (x, far, low), (x, far, high), (x, near, high)]))
+
+        for a, b in beside_doors(side, -HALF_D, HALF_D):
+            wall(a, b, 0, WALL_H)
+        for at, a, b in DOORS:
+            if at == side:
+                wall(a, b, DOOR_H, WALL_H)
+    return parts
+
+
+def capping():
+    parts = []
     # Capping where the walls are cut away. It belongs to the walls because walls throw no shadow.
     parts.append(board("trim", -HALF_W - 0.10, HALF_W + 0.10, HALF_D, HALF_D + 0.10, WALL_H - 0.002, WALL_H + 0.03, 0.004))
     for side in (-1, 1):
         a, b = sorted((side * HALF_W, side * (HALF_W + 0.10)))
         parts.append(board("trim", a, b, -HALF_D, HALF_D, WALL_H - 0.002, WALL_H + 0.03, 0.004))
         parts.append(board("trim", a, b, -HALF_D - 0.02, -HALF_D, 0.0, WALL_H + 0.03, 0.004))
-    return node("walls", parts)
+    return parts
+
+
+def build_door_frames():
+    """Lining and casing round each opening. The door itself moves, so the game draws it."""
+    parts, wide = [], 0.07
+    for side, y0, y1 in DOORS:
+        def across(near, far):
+            return sorted((side * (HALF_W + near), side * (HALF_W + far)))
+
+        a, b = across(-0.018, 0)
+        parts += [board("trim", a, b, y0 - wide, y0, 0, DOOR_H + wide, 0.004), board("trim", a, b, y1, y1 + wide, 0, DOOR_H + wide, 0.004),
+                  board("trim", a, b, y0, y1, DOOR_H, DOOR_H + wide, 0.004)]
+        a, b = across(-0.004, 0.10)
+        parts += [board("trim", a, b, y0 - 0.012, y0 + 0.012, 0, DOOR_H, 0.003), board("trim", a, b, y1 - 0.012, y1 + 0.012, 0, DOOR_H, 0.003),
+                  board("trim", a, b, y0, y1, DOOR_H - 0.012, DOOR_H + 0.012, 0.003), board("oak2", a, b, y0 + 0.012, y1 - 0.012, -0.02, 0.008, 0.003)]
+    return parts
+
+
+def build_skirting(right_end=2.29):
+    parts = []
+    for side, end in ((-1, 2.29), (1, right_end)):
+        a, b = sorted((side * HALF_W, side * (HALF_W - 0.016)))
+        for y0, y1 in beside_doors(side, -HALF_D, end):
+            y0, y1 = y0 if y0 == -HALF_D else y0 + 0.07, y1 if y1 == end else y1 - 0.07
+            parts.append(board("trim", a, b, y0, y1, 0, 0.11, 0.004))
+    parts.append(board("trim", -HALF_W - 0.10, HALF_W + 0.10, -HALF_D - 0.02, -HALF_D, -0.14, 0.0, 0.004))
+    return parts
 
 
 def build_outside():
@@ -368,8 +426,13 @@ def build_window():
     parts.append(board("sage", x0 + 0.02, x1 - 0.02, HALF_D - 0.052, HALF_D - 0.044, z1 - 0.185, z1 - 0.165, 0))
     parts.append(tube("oak2", [(x0 + 0.02, HALF_D - 0.048, z1 - 0.21), (x1 - 0.02, HALF_D - 0.048, z1 - 0.21)], 0.009, sides=2))
     parts.append(tube("linen", [(x0, HALF_D - 0.055, z1 + 0.02), (x1, HALF_D - 0.055, z1 + 0.02)], 0.024, sides=3))
+    return parts
+
+
+def build_herbs():
+    parts = []
     for x, paint, leaves in ((-1.62, "cobalt", 13), (-0.42, "clay", 15)):
-        parts += herb(x, 2.225, z0 + 0.022, paint, leaves)
+        parts += herb(x, 2.225, WINDOW[2] + 0.022, paint, leaves)
     return parts
 
 
@@ -470,9 +533,6 @@ def build_wall_things():
         for ob in frame:
             ob.data.transform(place)
         parts += frame
-    # Skirting board along the walls that show.
-    parts += [board("trim", -HALF_W, -HALF_W + 0.016, -HALF_D, 2.29, 0, 0.11, 0.004), board("trim", HALF_W - 0.016, HALF_W, -HALF_D, 1.70, 0, 0.11, 0.004)]
-    parts.append(board("trim", -HALF_W - 0.10, HALF_W + 0.10, -HALF_D - 0.02, -HALF_D, -0.14, 0.0, 0.004))
     return parts
 
 
@@ -574,7 +634,7 @@ def build_floor_things():
             reach = 0.032 if end == x1 else -0.032
             parts.append(tube("linen", [(end, y, 0.004), (end + reach, y + 0.004, 0.003)], 0.003, sides=1))
     # Big plant in the left front corner.
-    x, y = -2.52, -1.45
+    x, y = -2.52, -1.72
     parts.append(pot("sageLight", [(0, 0), (0.15, 0), (0.165, 0.02), (0.20, 0.30), (0.205, 0.33), (0.185, 0.33), (0.18, 0.29), (0, 0.29)], x, y, 0.06, 36))
     parts.append(pot("soil", [(0.182, 0.292), (0, 0.30)], x, y, 0.06, 20))
     for a in (0.6, 2.2, 3.8, 5.3):
@@ -620,15 +680,19 @@ def big_leaf(paint, at, turn, size, droop):
     return ob
 
 
-def build():
+def start():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for paint in PALETTE:
         make_paint({**paint, "coat": 0})
+
+
+def build():
+    start()
     build_floor()
     build_walls()
     build_outside()
-    parts = (build_cabinets() + build_sink() + build_stove() + build_fridge() + build_window() + build_shelves()
-             + build_wall_things() + build_worktop_things() + build_table() + build_floor_things())
+    parts = (build_cabinets() + build_sink() + build_stove() + build_fridge() + build_window() + build_herbs() + build_shelves()
+             + build_wall_things() + build_door_frames() + build_skirting(1.70) + build_worktop_things() + build_table() + build_floor_things())
     drop_hidden(node("furniture", parts))
 
 
@@ -692,7 +756,10 @@ def light_uvs():
 
 
 def light_room():
-    """Sky all round, plus the sun. Returns the sun."""
+    """Sky all round, plus the sun. Returns the sun. The doors are shut, so no sky comes in through them."""
+    for side, y0, y1 in DOORS:
+        a, b = sorted((side * (HALF_W + 0.05), side * (HALF_W + 0.09)))
+        board("trim", a, b, y0, y1, 0, DOOR_H, 0)
     world = bpy.data.worlds.new("sky")
     bpy.context.scene.world = world
     world.use_nodes = True
@@ -764,7 +831,7 @@ def bake(names, size, samples, sun):
     out = bpy.data.images.new("out", size, size)
     out.colorspace_settings.name = "Non-Color"
     out.pixels.foreach_set(np.concatenate([encoded, np.ones((size, size, 1))], -1).astype(np.float32).ravel())
-    out.filepath_raw = str(HERE / f"kitchen-{'room' if 'floor' in names else 'furniture'}-light.png")
+    out.filepath_raw = str(HERE / f"{NAME}-{'room' if 'floor' in names else 'furniture'}-light.png")
     out.file_format = "PNG"
     out.save()
 
@@ -773,11 +840,11 @@ def export(samples):
     paint_uvs()
     light_uvs()
     bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.gltf(filepath=str(ROOT / "public/assets/kitchen.glb"), export_format="GLB", export_materials="NONE", export_yup=True)
-    (ROOT / "src/world/kitchen-boxes.json").write_text("[\n" + ",\n".join("  " + json.dumps(b) for b in boxes) + "\n]\n", encoding="utf-8", newline="\n")
+    bpy.ops.export_scene.gltf(filepath=str(ROOT / f"public/assets/{NAME}.glb"), export_format="GLB", export_materials="NONE", export_yup=True)
+    (ROOT / f"src/world/{NAME}-boxes.json").write_text("[\n" + ",\n".join("  " + json.dumps(b) for b in boxes) + "\n]\n", encoding="utf-8", newline="\n")
     for ob in named("floor", "walls", "outside", "furniture"):
         ob.data.calc_loop_triangles()
-        print("KITCHEN", ob.name, len(ob.data.loop_triangles), "triangles")
+        print(NAME.upper(), ob.name, len(ob.data.loop_triangles), "triangles")
     if samples:
         sun = light_room()
         bake(["floor", "walls"], 1024, samples, sun)
@@ -799,13 +866,17 @@ def picture(width, samples):
     scene.cycles.samples, scene.cycles.use_denoising = samples, True
     scene.render.resolution_x, scene.render.resolution_y = width, round(width * 9 / 16)
     scene.view_settings.view_transform = "Standard"
-    scene.render.filepath = str(ROOT / "art/concepts/kitchen.png")
+    scene.render.filepath = str(ROOT / f"art/concepts/{NAME}.png")
     bpy.ops.render.render(write_still=True)
 
 
-arguments = sys.argv[sys.argv.index("--") + 1:]
-build()
-if arguments[0] == "export":
-    export(int(arguments[1]) if len(arguments) > 1 else 160)
-else:
-    picture(int(arguments[1]) if len(arguments) > 1 else 1600, int(arguments[2]) if len(arguments) > 2 else 96)
+def run(arguments):
+    if arguments[0] == "export":
+        export(int(arguments[1]) if len(arguments) > 1 else 160)
+    else:
+        picture(int(arguments[1]) if len(arguments) > 1 else 1600, int(arguments[2]) if len(arguments) > 2 else 96)
+
+
+if __name__ == "__main__":
+    build()
+    run(sys.argv[sys.argv.index("--") + 1:])

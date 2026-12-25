@@ -3,7 +3,7 @@ import { create } from 'zustand';
 
 /** Bytes in each model, once unpacked. A test compares them with the files. */
 export const MODEL_BYTES: Readonly<Record<string, number>> = {
-  '/assets/kitchen.glb': 2295068,
+  '/assets/kitchen.glb': 2307132,
   '/assets/bit.glb': 1502472,
 };
 const ALL_BYTES = Object.values(MODEL_BYTES).reduce((sum, bytes) => sum + bytes);

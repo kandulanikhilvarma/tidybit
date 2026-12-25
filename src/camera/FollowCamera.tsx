@@ -1,7 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import type { PerspectiveCamera } from 'three';
+import { HOUSE } from '../game/house';
+import type { Place } from '../game/places';
 import type { Side } from '../robot/gait';
+import { usePanel } from '../app/stage';
 import { angleDelta, type Motion } from '../robot/motion';
 
 /** Small jobs in the hands: something held in one place, or carried from there to the rack. */
@@ -19,9 +22,15 @@ export interface View {
 export const HOME_YAW = Math.PI + 0.26;
 const SWING = 0.75;
 const HEIGHT = 0.98;
-/** How far from the middle of the room the camera goes along with Bit. It stops short to keep the room in frame. */
-const LEASH = { x: 1.1, z: 0.8 };
-const LEASH_PORTRAIT = { x: 2.4, z: 0.8 };
+/**
+ * The camera goes along with Bit up to this far from the side walls, to keep the room in frame, and this far to the
+ * front and the back.
+ */
+const LEASH = { short: 1.9, z: 0.8 };
+const LEASH_PORTRAIT = { short: 0.6, z: 0.8 };
+/** The camera itself stays this far inside the side walls, and turns towards Bit instead. A narrow screen needs the angle to show a door. */
+const INSIDE = 0.2;
+const INSIDE_PORTRAIT = 1.2;
 /** On the title it nearly stands still, so Bit can wander behind the letters. */
 const LEASH_TITLE = { x: 0.3, z: 0.2 };
 /** Leaning in over the worktop, from the side of the working hand so that Bit is not in the way. */
@@ -66,7 +75,7 @@ interface Props {
 export function FollowCamera({ motion, view, title }: Props) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const aside = useRef(title ? 1 : 0);
-  const now = useRef({ x: 0, y: HEIGHT, z: 0, lean: 0, side: WORK.side, aim: null as number | null, placed: false, lens: WORK_WIDE, distance: WORK_WIDE.distance });
+  const now = useRef({ x: 0, y: HEIGHT, z: 0, lean: 0, side: WORK.side, aim: null as number | null, placed: null as Place | null, lens: WORK_WIDE, distance: WORK_WIDE.distance });
   const canvas = useThree((s) => s.gl.domElement);
 
   useEffect(() => {
@@ -96,7 +105,9 @@ export function FollowCamera({ motion, view, title }: Props) {
       width,
       height,
     );
-    const leash = portrait ? LEASH_PORTRAIT : title ? LEASH_TITLE : LEASH;
+    const { place } = usePanel.getState();
+    const { short, z } = portrait ? LEASH_PORTRAIT : LEASH;
+    const leash = title && !portrait ? LEASH_TITLE : { x: HOUSE[place].halfWidth - short, z };
     const { work } = view;
     const at = now.current;
     if (work) at.lens = work.close ? (portrait ? CLOSE_NARROW : CLOSE_WIDE)[work.close] : portrait ? WORK_NARROW : WORK_WIDE;
@@ -106,8 +117,9 @@ export function FollowCamera({ motion, view, title }: Props) {
       const past = ((at.aim ?? work.x) - work.x) * toBit;
       at.aim = work.x + toBit * Math.min(lean.most, Math.max(lean.least, past));
     } else at.aim = null;
-    const ease = at.placed ? 1 - Math.exp(-5 * dt) : 1;
-    at.placed = true;
+    // It glides along with Bit, but in another room it is there at once.
+    const ease = at.placed === place ? 1 - Math.exp(-5 * dt) : 1;
+    at.placed = place;
     at.lean += (Number(work !== null) - at.lean) * (1 - Math.exp(-4 * dt));
     // The camera goes along with Bit but never turns by itself, so left on the keys stays left on screen.
     at.x += ((at.aim ?? within(motion.x, leash.x)) - at.x) * ease;
@@ -122,9 +134,15 @@ export function FollowCamera({ motion, view, title }: Props) {
       const side = work.hand === 'right' ? turn(ROOM_RIGHT - at.aim) : -turn(at.aim - ROOM_LEFT);
       at.side += (side - at.side) * ease;
     }
-    const yaw = mix(view.yaw, Math.PI + at.side, at.lean);
+    const back = portrait ? 7.4 : 5.3;
+    const across = Math.cos(view.pitch) * back;
+    const wall = (HOUSE[place].halfWidth - (portrait ? INSIDE_PORTRAIT : INSIDE)) / across;
+    const from = at.x / across;
+    // The camera looks along -z, so its place along the wall is the sine of how far it is turned.
+    const turned = Math.asin(Math.min(Math.max(Math.sin(view.yaw - Math.PI), -wall - from), wall - from));
+    const yaw = mix(Math.PI + turned, Math.PI + at.side, at.lean);
     const pitch = mix(view.pitch, WORK.pitch, at.lean);
-    const distance = mix(portrait ? 7.4 : 5.3, at.distance, at.lean);
+    const distance = mix(back, at.distance, at.lean);
     lookFrom(camera, at, yaw, pitch, distance);
   });
   return null;

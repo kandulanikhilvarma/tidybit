@@ -242,7 +242,8 @@ export function Bit({ stage }: { stage: Stage }) {
     if (s.stuck > 0.7) errand!.route.length = 0;
     if (errand && !way) {
       s.touching += dt;
-      if ((!errand.touch && !working) || (errand.touch && s.touching > TOUCH_TIME && !pointer.held)) stage.errand = null;
+      const waits = errand.heading && !errand.heading.through;
+      if ((!errand.touch && !working && !waits) || (errand.touch && s.touching > TOUCH_TIME && !pointer.held)) stage.errand = null;
     } else {
       s.touching = 0;
     }

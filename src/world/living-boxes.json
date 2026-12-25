@@ -1,0 +1,7 @@
+[
+  {"x": 1.05, "z": -1.72, "halfX": 1.05, "halfZ": 0.44, "low": 0.0, "high": 0.86, "solid": true},
+  {"x": -1.125, "z": -2.1, "halfX": 0.825, "halfZ": 0.11, "low": 0.0, "high": 0.22, "solid": true},
+  {"x": 2.62, "z": -1.75, "halfX": 0.15, "halfZ": 0.15, "low": 0.0, "high": 1.6, "solid": true},
+  {"x": -2.35, "z": -0.92, "halfX": 0.304, "halfZ": 0.252, "low": 0.0, "high": 0.4, "solid": true},
+  {"x": -1.62, "z": -1.18, "halfX": 0.275, "halfZ": 0.263, "low": 0.0, "high": 0.34, "solid": true}
+]

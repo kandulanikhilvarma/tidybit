@@ -11,7 +11,8 @@ who live there. It runs in the browser.
 
 **Where it is now:** Bit walks around the kitchen, wipes the worktops, washes the dishes and makes
 pancakes, for up to three stars each. A small band plays along and gains a player with each finished
-chore. June's note lists what is left to do. Phase 1, the kitchen, is finished. The rest of the house comes next.
+chore. June's note lists what is left to do. The kitchen is finished. Doors lead on to the living room and the
+bathroom, which are still full of moving boxes and get their chores next.
 The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 
 ![The title screen: the word tidybit in heavy letters, with Bit asleep on its feet in the kitchen behind it](art/concepts/title.png)
@@ -23,6 +24,8 @@ The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 ![Bit tossing a pancake at the cobalt stove](art/concepts/breakfast.png)
 
 ![Bit cheering at a clean worktop, with three stars on the chore note](art/concepts/stars.png)
+
+![Bit on the way to a sage green door, with a tag that says To the living room](art/concepts/doors.png)
 
 ![The kitchen: sage cupboards, a cobalt stove, a cream fridge and a round table](art/concepts/kitchen.png)
 
@@ -63,7 +66,7 @@ pnpm dev
 | `pnpm play` | Plays the built game in Chrome (run `pnpm build` first) |
 
 To rebuild the models, install Blender 5.3 and follow the notes at the top of
-[art/blender/bit.py](art/blender/bit.py) and [art/blender/kitchen.py](art/blender/kitchen.py). The game
+[art/blender/bit.py](art/blender/bit.py), [art/blender/kitchen.py](art/blender/kitchen.py) and [art/blender/bare.py](art/blender/bare.py). The game
 loads the baked light as WebP:
 
 ```
@@ -71,6 +74,8 @@ ffmpeg -i art/blender/bit-ao.png -quality 88 public/assets/bit-ao.webp
 ffmpeg -i art/blender/kitchen-room-light.png -quality 92 public/assets/kitchen-room-light.webp
 ffmpeg -i art/blender/kitchen-furniture-light.png -quality 92 public/assets/kitchen-furniture-light.webp
 ```
+
+The other rooms have the same two files, starting with `living` or `bathroom`.
 
 ## More
 

@@ -10,5 +10,5 @@
   {"x": 1.95, "z": 1.1, "halfX": 0.5, "halfZ": 0.5, "low": 0.71, "high": 0.755, "solid": false},
   {"x": 1.29, "z": 1.1, "halfX": 0.2, "halfZ": 0.2, "low": 0.0, "high": 0.47, "solid": true},
   {"x": 2.61, "z": 1.1, "halfX": 0.2, "halfZ": 0.2, "low": 0.0, "high": 0.47, "solid": true},
-  {"x": -2.52, "z": 1.45, "halfX": 0.2, "halfZ": 0.2, "low": 0.0, "high": 1.1, "solid": true}
+  {"x": -2.52, "z": 1.72, "halfX": 0.2, "halfZ": 0.2, "low": 0.0, "high": 1.1, "solid": true}
 ]

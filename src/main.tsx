@@ -7,9 +7,9 @@ import { App } from './app/App';
 import { createStage } from './app/stage';
 import { KITS } from './chores/kits';
 import './style.css';
-import { KITCHEN_BOXES } from './world/Kitchen';
+import { solidIn } from './world/rooms';
 
-const stage = createStage(KITCHEN_BOXES, KITS);
+const stage = createStage(solidIn, KITS);
 // The play tests read Bit's position and the draw counts from here.
 Object.assign(window, { stage });
 

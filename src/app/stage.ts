@@ -6,6 +6,9 @@ import { HOME_YAW, type Close, type View } from '../camera/FollowCamera';
 import type { Built, BuiltId, Kit } from '../chores/kit';
 import { createRun, type Run } from '../game/chore';
 import { EVENING, mayEnd, minutesAt, MORNING, planDay } from '../game/day';
+import { doorsOf, doorStep, HOME_PLACE, placedIn, wayTo, type Door } from '../game/house';
+import { CARDS } from '../game/chores';
+import type { Place } from '../game/places';
 import { NEW_SAVE, withChore, withNextDay, type Save } from '../game/save';
 import { easeOf, levelOf, type Ease } from '../game/skills';
 import { keep, load } from './keep';
@@ -33,6 +36,10 @@ interface Panel extends Settings {
   /** The room could not be loaded or drawn. */
   failed: boolean;
   awake: boolean;
+  /** The room Bit is in. */
+  place: Place;
+  /** Bit is in a doorway, and the page is covered while the rooms change places. */
+  crossing: boolean;
   time: Time;
   /** What the browser keeps. It is on the next day as soon as a day ends. */
   save: Save;
@@ -54,6 +61,8 @@ export const usePanel = create<Panel>(() => ({
   ready: false,
   failed: false,
   awake: false,
+  place: HOME_PLACE,
+  crossing: false,
   time: 'day',
   save: NEW_SAVE,
   ended: null,
@@ -74,6 +83,8 @@ export interface Errand {
   job?: BuiltId;
   /** How fast to go, as a share of the usual walk. */
   pace?: number;
+  /** Set on the way to another room. Bit waits at the door until that opens, and then goes through. */
+  heading?: { to: Place; job?: BuiltId; through: boolean };
 }
 
 /** Something for a hand to do. A chore fills it in and Bit's arm follows. */
@@ -97,6 +108,7 @@ export const createGrip = (): Grip => ({ curl: FLAT_CURL, on: false, tight: fals
 export interface Stage {
   readonly motion: Motion;
   readonly view: View;
+  /** What Bit cannot walk through, in the room it is in. */
   readonly boxes: readonly Box[];
   readonly keyboard: Keyboard;
   readonly sounds: LiveSounds;
@@ -129,7 +141,11 @@ export interface Stage {
   wake(): void;
   send(to: Vector3, touch: boolean): void;
   wipe(at: Vector3, stretch: Stretch): void;
-  /** Sends Bit to a chore. */
+  /** Sends Bit to another room, and to a chore there. */
+  goTo(to: Place, job?: BuiltId): void;
+  /** Puts Bit down in the room behind a door, and has it go on with what it was sent for. */
+  enter(door: Door): void;
+  /** Sends Bit to a chore, in whichever room that is. */
   begin(id: BuiltId): void;
   /** Has Bit stand at the counter and keep at a job there. `stand` is how far along the counter. */
   workAt(job: BuiltId, stand: number): void;
@@ -167,7 +183,8 @@ const ASIDE = { x: -1.45, z: -0.8, yaw: 0.6 };
 const HANDS_OFF = { right: 0, forward: 0, jog: false, hop: false };
 const FACES: Readonly<Partial<Record<Time, Mood>>> = { dusk: 'sleepy', tour: 'proud', evening: 'proud', dawn: 'sleepy' };
 
-export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage {
+/** `solidIn` says what Bit cannot walk through in a room. */
+export function createStage(solidIn: (place: Place) => readonly Box[], kits: readonly Kit[]): Stage {
   const sounds = createSounds();
   const loaded = load();
   let { save } = loaded;
@@ -181,7 +198,9 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
   const stage: Stage = {
     motion: createMotion(),
     view: { yaw: HOME_YAW, pitch: 0.2, work: null },
-    boxes,
+    get boxes() {
+      return solidIn(usePanel.getState().place);
+    },
     // Bit stands still while the day ends.
     keyboard: { ...keyboard, read: () => (usePanel.getState().time === 'day' ? keyboard.read() : HANDS_OFF) },
     sounds,
@@ -235,7 +254,29 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
       };
     },
     begin(id) {
-      if (!asleep()) kits.find((kit) => kit.id === id)?.begin(stage);
+      if (asleep()) return;
+      const { place } = CARDS[id];
+      if (place === usePanel.getState().place) kits.find((kit) => kit.id === id)?.begin(stage);
+      else stage.goTo(place, id);
+    },
+    goTo(to, job) {
+      if (asleep()) return;
+      const { place } = usePanel.getState();
+      const next = wayTo(place, to)?.[0];
+      const door = doorsOf(place).find((door) => door.to === next);
+      if (door) stage.errand = { route: routeTo(doorStep(door)), touch: null, wipe: null, heading: { to, job, through: false } };
+    },
+    enter(door) {
+      const { place } = usePanel.getState();
+      const heading = stage.errand?.heading;
+      Object.assign(stage.motion, placedIn(place, door, stage.motion));
+      stage.view.work = null;
+      stage.errand = null;
+      usePanel.setState({ place: door.to });
+      if (!heading) return;
+      if (heading.to !== door.to) stage.goTo(heading.to, heading.job);
+      else if (heading.job) stage.begin(heading.job);
+      else stage.errand = { route: [doorStep(doorsOf(door.to).find(({ to }) => to === place)!)], touch: null, wipe: null };
     },
     workAt(job, stand) {
       const { motion } = stage;
@@ -263,6 +304,7 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
     showMorning() {
       stage.newMess();
       stage.errand = null;
+      usePanel.setState({ place: HOME_PLACE });
       Object.assign(stage.motion, createMotion(), usePanel.getState().time === 'dusk' ? ASIDE : HOME);
       Object.assign(stage.view, { yaw: HOME_YAW, pitch: 0.2, work: null });
       stage.minutes = MORNING;
@@ -288,7 +330,8 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
       stage.errand = null;
       stage.newMess();
       stage.minutes = MORNING;
-      usePanel.setState({ settling: false, noting: true });
+      if (usePanel.getState().place !== HOME_PLACE) Object.assign(stage.motion, createMotion(), HOME);
+      usePanel.setState({ place: HOME_PLACE, crossing: false, settling: false, noting: true });
     },
     closeNotice() {
       usePanel.setState({ problem: null });
@@ -372,7 +415,7 @@ export function createStage(boxes: readonly Box[], kits: readonly Kit[]): Stage 
   }
 
   function routeTo(to: Spot) {
-    return findRoute(stage.motion, to, BODY_RADIUS, boxes);
+    return findRoute(stage.motion, to, BODY_RADIUS, stage.boxes);
   }
 
   /** On the title, touching the room wakes Bit and does no more than that. While the day ends it does nothing. */

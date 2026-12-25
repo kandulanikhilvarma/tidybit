@@ -19,6 +19,9 @@ flowchart LR
   limbs --> Bit[robot/Bit]
   face[robot/face] --> Bit
   motion --> camera[camera/FollowCamera]
+  motion --> doorman[world/Doorman]
+  doorman --> rooms[world/rooms]
+  rooms --> house[world/House]
   Bit --> sounds[audio/sounds]
   Bit --> puffs[world/Puffs]
   Bit --> grime[counters/Grime]
@@ -61,8 +64,8 @@ flowchart LR
 | `src/app` | Page shell, loading, settings and saves in the browser's storage, and the stage: the live state everything shares |
 | `src/robot` | Bit |
 | `src/input`, `src/camera`, `src/audio` | Keys and clicks, camera, sounds made in code |
-| `src/world` | The place Bit stands in |
-| `src/game` | The lists of rooms and chores, the rules every chore shares, what a day holds, bolts and skills, and what a save looks like |
+| `src/world` | The rooms, the doors between them, and what fetches and lets go of rooms |
+| `src/game` | The lists of rooms and chores, where the doors are, the rules every chore shares, what a day holds, bolts and skills, and what a save looks like |
 | `src/chores` | One folder per chore: goals, rules, what only that chore draws, and the `kit.ts` that hands it to the game. `dirt.ts` and `stains.ts` are shared |
 | `src/ui` | Title, June's note, chore note, evening and morning, settings, notices about the save |
 | `art/blender` | Scripts that build the models |
@@ -92,7 +95,7 @@ from its joint. The whole robot shares one material:
 | `kitchen-room-light.webp`, `kitchen-furniture-light.webp` | Soft light, baked. Direct sun is left out |
 | `src/world/kitchen-boxes.json` | A box round each piece of furniture |
 
-`src/world/Kitchen.tsx` puts them together. The sun is live, so Bit's shadow falls on the floor and
+`src/world/Room.tsx` puts them together, and `Kitchen.tsx` adds what only the kitchen has. The sun is live, so Bit's shadow falls on the floor and
 furniture shades Bit. Everything softer comes from the baked images, and the room's live soft light is
 switched off so it is not counted twice.
 
@@ -105,6 +108,34 @@ time, down to three quarters. The page text stays sharp.
 
 `src/camera/SmoothEdges.tsx` softens jagged edges after the picture is drawn. The browser's built-in smoothing
 gave slightly cleaner thin lines but cost about 10 ms of a 25 ms frame on built-in graphics.
+
+## Rooms and doors
+
+The rooms stand in a row from right to left: kitchen, living room, bathroom. A door joins the left wall of one to the right
+wall of the next. `src/game/house.ts` holds how wide each room is, where its doors are and the way from any room to any other. It draws
+nothing, so its rules are tested without a browser.
+
+Every room has the same middle, and only the room Bit is in is drawn. That keeps the camera, the sun and the clicks the same
+everywhere, and a new room costs nothing while Bit is somewhere else.
+
+`src/world/Doorman.tsx` looks at the doors on every frame:
+
+1. Within 2.2 m of a door, or when Bit has been sent through it, `rooms.ts` fetches the model and light of the next room.
+2. The door is solid until the room is ready. Then it swings open. A tag says where it leads, that it is opening, or that
+   it did not open. Clicking the door or walking up to it again is another try, and Bit stays where it is until then.
+3. Close to an open door, Bit is drawn to its middle, so nobody has to aim.
+4. Past the wall, the screen is covered for 0.15 s. Behind the cover Bit moves to the other side and the new room is
+   drawn three times, because the first time is slow. Then the cover lifts and the door shuts behind Bit.
+5. A room two doors away is let go: its shapes and pictures leave the graphics memory. The kitchen always stays,
+   because the day starts and ends there.
+
+A line on June's note works from any room. The errand remembers the chore, and Bit goes through one door after the other until it gets there.
+
+A door has the colour of the room it leads to. The hall behind it is a small box, painted on the inside only, with a
+second box round it in the colour of the background, so it cannot be seen from outside the house.
+
+The living room and the bathroom are unfurnished. `art/blender/bare.py` builds them out of the kitchen's own parts, with moving
+boxes and dust sheets, until each gets its own script.
 
 ## Wiping
 
@@ -359,9 +390,10 @@ The sound list and the rules behind it are in [AUDIO-BIBLE.md](AUDIO-BIBLE.md).
 | Draw calls | 150 |
 | Triangles | 250,000 |
 | First download | 15 MB |
+| Each further room | 10 MB |
 | Bit | 40,000 triangles, 1.5 MB |
 
-`tests/play.spec.ts` checks the first two on every run.
+`tests/play.spec.ts` and `tests/doors.spec.ts` check the first two in every room on every run.
 
 Measured on 2026-12-23 on a Ryzen 3 7330U laptop with built-in graphics, 1920 by 1080, walking, jogging and
 hopping for 8 seconds, with other programs running. Two runs of the kitchen averaged 58.4 and 57.3 frames a
@@ -385,6 +417,21 @@ Breakfast brings it to 247,499 triangles in 101 draw calls at the end of a run, 
 anything new has to replace something. Measured on 2026-12-24 at 1920 by 1080, plugged in, with a render running on the same
 computer: 59.3 frames a second standing at the stove and 60.2 whisking. The version before it, measured just before and
 just after, averaged 59.5 and 46.7 standing in the same place, so the other program can cost more than breakfast does.
+
+The door adds 1,528 triangles to the kitchen, which leaves it about 1,000 short of the limit at the end of a run. Measured on 2026-12-25,
+walking through every door:
+
+| Room | Triangles | Draw calls | Download |
+| --- | --- | --- | --- |
+| Kitchen, idle | 246,723 | 96 | comes with the game |
+| Living room, unfurnished | 107,235 | 66 | 0.6 MB |
+| Bathroom, unfurnished | 105,627 | 65 | 0.8 MB |
+
+At 1920 by 1080 the living room ran at 58.2 and 59.4 frames a second and the bathroom at 60.0, with other programs keeping the
+processor at 100%. The kitchen got 48.1 and 54.2 in the same run. In a calmer moment, at 1440 by 810 and in turn with the version
+before the doors, it averaged 58.8 and 60.0 against 60.2 both times.
+
+After 20 trips to the bathroom and back the graphics memory holds no more shapes or pictures than after 2.
 
 ### Release check of phase 1
 

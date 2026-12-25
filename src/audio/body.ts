@@ -44,6 +44,11 @@ export const createBody = ({ tone, noise }: Kit) => ({
     tone('sine', 130, 44, 0.2, 0.7);
     noise('lowpass', 700, 0.1, 0.3);
   },
+  /** A latch and a breath of air, or a soft thud and the latch. */
+  door(open: boolean, now: number) {
+    tone('square', open ? 900 : 620, open ? 700 : 480, 0.025, 0.05, open ? now : now + 0.2);
+    noise('lowpass', open ? 520 : 380, open ? 0.32 : 0.14, open ? 0.12 : 0.26, open ? now + 0.03 : now + 0.18);
+  },
   drawer(open: boolean, now: number) {
     noise('bandpass', open ? 700 : 520, 0.16, 0.22);
     tone('square', open ? 420 : 260, open ? 300 : 180, 0.03, 0.12, now + 0.14);

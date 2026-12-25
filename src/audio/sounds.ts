@@ -16,6 +16,7 @@ export interface Sounds extends Loops {
   hop(): void;
   thump(): void;
   drawer(open: boolean): void;
+  door(open: boolean): void;
   say(mood: Mood): void;
   /** The small sounds of picking up, rinsing and racking a dish. */
   dish(event: DishEvent): void;
@@ -56,6 +57,7 @@ export function buildSounds(ctx: BaseAudioContext, awake: () => boolean): Sounds
     hop: heard(body.hop),
     thump: heard(body.thump),
     drawer: heard((open) => body.drawer(open, ctx.currentTime)),
+    door: heard((open) => body.door(open, ctx.currentTime)),
     say: heard((mood) => mixer.duck(speak(voice, mood, ctx.currentTime + 0.01))),
     dish: heard((event) => things.dish(event, ctx.currentTime)),
     cook: heard((event) => things.cook(event, ctx.currentTime)),

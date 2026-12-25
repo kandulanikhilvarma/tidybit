@@ -1,7 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber';
 import { useEffect } from 'react';
 import type { Vector3 } from 'three';
-import type { Stage } from '../app/stage';
+import { usePanel, type Stage } from '../app/stage';
 import { stretchAt } from '../world/worktop';
 
 const DRAG = 0.12;
@@ -39,7 +39,7 @@ export function usePointing(stage: Stage) {
         stage.pointer.target.copy(event.point);
         stage.pointer.held = true;
         const { x, y, z } = event.point;
-        const stretch = touch ? stretchAt(x, y, z) : null;
+        const stretch = touch && usePanel.getState().place === 'kitchen' ? stretchAt(x, y, z) : null;
         if (stretch) stage.wipe(event.point, stretch);
         else send(event);
       },

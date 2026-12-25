@@ -267,6 +267,12 @@ button.over:hover { text-decoration: underline; text-underline-offset: 3px; }
 .page:not([data-time='day']) .bar { transform: translateY(-110%); }
 .page:not([data-time='day']) :is(.hint, .tag, .note) { visibility: hidden; opacity: 0; }
 
+/* Between two rooms. Doorman.tsx has the same number of seconds for covering. */
+.cover { position: absolute; inset: 0; background: #f7ead2; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+.cover[data-shut='true'] { opacity: 1; transition-duration: 0.15s; }
+
+.tag.door[data-shown='true'] button { padding: 0; pointer-events: auto; text-decoration: underline; text-underline-offset: 3px; }
+
 .curtain, .tour { position: absolute; inset: 0; }
 .curtain {
   display: grid;

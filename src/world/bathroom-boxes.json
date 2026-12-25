@@ -1,0 +1,6 @@
+[
+  {"x": -1.15, "z": -1.72, "halfX": 0.86, "halfZ": 0.42, "low": 0.0, "high": 0.559, "solid": true},
+  {"x": 1.55, "z": -1.66, "halfX": 0.277, "halfZ": 0.24, "low": 0.0, "high": 0.42, "solid": true},
+  {"x": 0.62, "z": -1.86, "halfX": 0.14, "halfZ": 0.14, "low": 0.0, "high": 0.25, "solid": true},
+  {"x": -1.72, "z": 1.55, "halfX": 0.272, "halfZ": 0.251, "low": 0.0, "high": 0.36, "solid": true}
+]
