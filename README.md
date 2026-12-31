@@ -11,8 +11,8 @@ who live there. It runs in the browser.
 
 **Where it is now:** Bit walks around the kitchen, wipes the worktops, washes the dishes and makes
 pancakes, for up to three stars each. A small band plays along and gains a player with each finished
-chore. June's note lists what is left to do. The kitchen is finished. Doors lead on to the living room and the
-bathroom, which are still full of moving boxes and get their chores next.
+chore. June's note lists what is left to do. The kitchen is finished. Doors lead on to the living room, which is
+furnished and gets its chores next, and to the bathroom, which is still full of moving boxes.
 The full plan is in [docs/GAME-PLAN.md](docs/GAME-PLAN.md).
 
 ![The title screen: the word tidybit in heavy letters, with Bit asleep on its feet in the kitchen behind it](art/concepts/title.png)
@@ -66,8 +66,8 @@ pnpm dev
 | `pnpm play` | Plays the built game in Chrome (run `pnpm build` first) |
 
 To rebuild the models, install Blender 5.3 and follow the notes at the top of
-[art/blender/bit.py](art/blender/bit.py), [art/blender/kitchen.py](art/blender/kitchen.py) and [art/blender/bare.py](art/blender/bare.py). The game
-loads the baked light as WebP:
+[art/blender/bit.py](art/blender/bit.py) and the room scripts [kitchen.py](art/blender/kitchen.py),
+[living.py](art/blender/living.py) and [bathroom.py](art/blender/bathroom.py). The game loads the baked light as WebP:
 
 ```
 ffmpeg -i art/blender/bit-ao.png -quality 88 public/assets/bit-ao.webp

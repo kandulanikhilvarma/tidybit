@@ -27,8 +27,8 @@ A 1970s portable radio that grew up tall: almost 1.9 m to the top of the head, a
 | Oak | `#C98F55` | Wood |
 
 The paints on Bit are in `src/robot/palette.json`. In the finished rooms persimmon belongs to Bit:
-furniture stays out of it so the player can always find the robot. The paints in the kitchen are in
-`src/world/kitchen-palette.json`.
+furniture stays out of it so the player can always find the robot. The paints of the rooms are in
+`src/world/palette.json`.
 
 ## The kitchen
 
@@ -37,6 +37,15 @@ furniture stays out of it so the player can always find the robot. The paints in
 Sage cupboards, oak worktops, a cream fridge, and one loud thing: the cobalt stove. A row of cobalt tiles
 ties it to Bit's gloves and boots. Shapes are chunky with soft edges, and things look used: a towel on the
 door, notes on the fridge, a pet's bowls by the wall. The front of the room is open, like a stage set.
+
+## The living room
+
+![The living room](../art/concepts/living.png)
+
+June played the trumpet for a living, and this room shows it: the trumpet on its stand, a music stand with a tune still on it, records
+under the player. The trumpet is the brightest metal in the room. Sage boards run round the walls, so the room belongs with the
+kitchen next door. The big thing here is the teal sofa, dark enough that Bit stands out in front of it. Butter yellow comes
+back in the lamp, the pouffe and the blanket. Shelves have gaps and the toy box is empty: the chores fill them.
 
 ## Dishes
 

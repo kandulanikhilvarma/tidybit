@@ -19,7 +19,7 @@ import type { Place } from '../game/places';
 import type { Daylight } from './daylight';
 import { useRooms } from './rooms';
 
-/** DOOR_H in art/blender/kitchen.py. */
+/** DOOR_H in art/blender/room.py. */
 const HEIGHT = 2.05;
 const WIDTH = GAP.to - GAP.from - 0.03;
 const THICK = 0.042;

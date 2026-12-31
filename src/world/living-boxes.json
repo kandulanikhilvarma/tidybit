@@ -1,7 +1,9 @@
 [
-  {"x": 1.05, "z": -1.72, "halfX": 1.05, "halfZ": 0.44, "low": 0.0, "high": 0.86, "solid": true},
-  {"x": -1.125, "z": -2.1, "halfX": 0.825, "halfZ": 0.11, "low": 0.0, "high": 0.22, "solid": true},
-  {"x": 2.62, "z": -1.75, "halfX": 0.15, "halfZ": 0.15, "low": 0.0, "high": 1.6, "solid": true},
-  {"x": -2.35, "z": -0.92, "halfX": 0.304, "halfZ": 0.252, "low": 0.0, "high": 0.4, "solid": true},
-  {"x": -1.62, "z": -1.18, "halfX": 0.275, "halfZ": 0.263, "low": 0.0, "high": 0.34, "solid": true}
+  {"x": 0.0, "z": -1.8, "halfX": 0.92, "halfZ": 0.44, "low": 0.0, "high": 0.82, "solid": true},
+  {"x": 1.66, "z": -0.62, "halfX": 0.21, "halfZ": 0.21, "low": 0.0, "high": 0.34, "solid": true},
+  {"x": -2.46, "z": -2.135, "halfX": 0.48, "halfZ": 0.165, "low": 0.0, "high": 1.98, "solid": true},
+  {"x": -2.64, "z": -0.81, "halfX": 0.28, "halfZ": 0.35, "low": 0.0, "high": 0.42, "solid": true},
+  {"x": 2.46, "z": -2.08, "halfX": 0.48, "halfZ": 0.22, "low": 0.0, "high": 0.66, "solid": true},
+  {"x": 2.56, "z": -0.62, "halfX": 0.16, "halfZ": 0.16, "low": 0.0, "high": 1.36, "solid": true},
+  {"x": 2.74, "z": -1.6, "halfX": 0.15, "halfZ": 0.15, "low": 0.0, "high": 1.72, "solid": true}
 ]

@@ -12,7 +12,7 @@ import { Puffs } from './Puffs';
 import { Room } from './Room';
 import { loadedRoom, useRooms } from './rooms';
 
-/** Same direction as SUN in art/blender/kitchen.py, so live and baked light agree. */
+/** Same direction as SUN in art/blender/room.py, so live and baked light agree. */
 const SUN = [-3.3, 6.6, 4.5] as const;
 /** Seconds the light takes to get most of the way to a new time of day. */
 const LIGHT_TURNS = 2.5;

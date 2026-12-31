@@ -32,8 +32,27 @@ def make_paint(paint):
 
 # --- shapes ----------------------------------------------------------------------------------------
 
+def in_order(bm):
+    """The same shape with its corners and faces sorted. Some Blender tools leave them in a different order each run,
+    and a light image only fits a model whose order stays the same."""
+    verts = sorted(bm.verts, key=lambda v: tuple(v.co))
+    index = {v: i for i, v in enumerate(verts)}
+    faces = []
+    for f in bm.faces:
+        corners = [index[v] for v in f.verts]
+        first = corners.index(min(corners))
+        faces.append(corners[first:] + corners[:first])
+    out = bmesh.new()
+    copies = [out.verts.new(v.co) for v in verts]
+    for corners in sorted(faces):
+        out.faces.new([copies[i] for i in corners])
+    bm.free()
+    return out
+
+
 def solid(bm, paint, place=Matrix(), sharp=38):
     mesh = bpy.data.meshes.new(paint)
+    bm = in_order(bm)
     bm.transform(place)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(mesh)

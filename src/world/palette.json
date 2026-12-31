@@ -30,5 +30,8 @@
   { "name": "sky", "colour": "#BFE0EE", "roughness": 1, "metalness": 0 },
   { "name": "cloud", "colour": "#F6FAF6", "roughness": 1, "metalness": 0 },
   { "name": "hillFar", "colour": "#A9C79A", "roughness": 1, "metalness": 0 },
-  { "name": "hillNear", "colour": "#86AE74", "roughness": 1, "metalness": 0 }
+  { "name": "hillNear", "colour": "#86AE74", "roughness": 1, "metalness": 0 },
+  { "name": "teal", "colour": "#2E6E73", "roughness": 0.82, "metalness": 0 },
+  { "name": "tealDark", "colour": "#235659", "roughness": 0.85, "metalness": 0 },
+  { "name": "plum", "colour": "#7C4257", "roughness": 0.7, "metalness": 0 }
 ]

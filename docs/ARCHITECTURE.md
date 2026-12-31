@@ -85,9 +85,11 @@ from its joint. The whole robot shares one material:
   Change a colour there and both the game and the Blender pictures follow.
 - The second UV set carries baked soft shadow (`bit-ao.webp`).
 
-## The kitchen
+## The rooms
 
-`art/blender/kitchen.py` builds the room the same way and writes four things:
+Each room has a script in `art/blender/`: `kitchen.py`, `living.py`, `bathroom.py`. What they share is in `room.py`: floor
+planks, walls round doors and windows, the view outside, a few things found in more than one room, and everything about paint,
+baking and export. A room script says where things stand and builds what only that room has. Each writes four things, here for the kitchen:
 
 | File | Holds |
 | --- | --- |
@@ -98,6 +100,13 @@ from its joint. The whole robot shares one material:
 `src/world/Room.tsx` puts them together, and `Kitchen.tsx` adds what only the kitchen has. The sun is live, so Bit's shadow falls on the floor and
 furniture shades Bit. Everything softer comes from the baked images, and the room's live soft light is
 switched off so it is not counted twice.
+
+Building a room twice gives the same model twice. The baked light needs that: each corner of the model has its own place in
+the light image. Some Blender tools leave faces in a different order on every run, so `in_order` in `shapes.py` sorts them. `export 0`
+then rebuilds a model in seconds and keeps its light, as long as no shape has changed.
+
+All rooms share the paints in `src/world/palette.json`. A new paint moves the others in the paint strip, so after adding one
+every room has to be exported again. The light images stay right.
 
 The boxes do two jobs: the solid ones stop Bit, and all of them catch clicks, which is far cheaper than
 testing every cup and tile. The camera follows Bit on a short leash so the room stays in frame.
@@ -134,8 +143,8 @@ A line on June's note works from any room. The errand remembers the chore, and B
 A door has the colour of the room it leads to. The hall behind it is a small box, painted on the inside only, with a
 second box round it in the colour of the background, so it cannot be seen from outside the house.
 
-The living room and the bathroom are unfurnished. `art/blender/bare.py` builds them out of the kitchen's own parts, with moving
-boxes and dust sheets, until each gets its own script.
+The living room is furnished but has no chores yet. The floor in front of the windows, the bookcase and the toy box is kept
+clear for them, and a test walks Bit to each. The bathroom is still in moving boxes and dust sheets.
 
 ## Wiping
 
@@ -425,11 +434,16 @@ walking through every door:
 | --- | --- | --- | --- |
 | Kitchen, idle | 246,723 | 96 | comes with the game |
 | Living room, unfurnished | 107,235 | 66 | 0.6 MB |
+| Living room, furnished (2027-01-01) | 147,807 | 66 | 2.0 MB |
 | Bathroom, unfurnished | 105,627 | 65 | 0.8 MB |
 
 At 1920 by 1080 the living room ran at 58.2 and 59.4 frames a second and the bathroom at 60.0, with other programs keeping the
 processor at 100%. The kitchen got 48.1 and 54.2 in the same run. In a calmer moment, at 1440 by 810 and in turn with the version
 before the doors, it averaged 58.8 and 60.0 against 60.2 both times.
+
+The furnished living room was measured on 2027-01-01 at 1920 by 1080 in a hidden browser window: 59.4 and 60.0 frames a second. The
+bathroom ran at 60.0 and the kitchen at 59.7 and 60.0 in the same walk, all at full sharpness. That leaves about 100,000 triangles for
+what the living-room chores bring.
 
 After 20 trips to the bathroom and back the graphics memory holds no more shapes or pictures than after 2.
 

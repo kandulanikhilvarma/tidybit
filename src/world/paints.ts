@@ -11,9 +11,9 @@ import {
   type Texture,
 } from 'three';
 import type { Daylight } from './daylight';
-import palette from './kitchen-palette.json';
+import palette from './palette.json';
 
-/** LIGHT_RANGE in kitchen.py, times pi because the bake stores light already spread over a matte surface. */
+/** LIGHT_RANGE in room.py, times pi because the bake stores light already spread over a matte surface. */
 const LIGHT_SCALE = 1.6 * Math.PI;
 
 function strip(pixel: (paint: (typeof palette)[number]) => number[]): DataTexture {

@@ -78,3 +78,17 @@ describe('the rooms that stay loaded', () => {
     expect(keptFrom('bathroom')).toEqual(['kitchen', 'living', 'bathroom']);
   });
 });
+
+describe('the living room', () => {
+  // The places the coming chores need, in the axes of the game.
+  it.each([
+    ['the left window', { x: -1.41, z: -1.8 }],
+    ['the right window', { x: 1.41, z: -1.8 }],
+    ['the bookcase', { x: -2.1, z: -1.58 }],
+    ['the toy box', { x: -2, z: -0.81 }],
+    ['the sofa', { x: 0, z: -1 }],
+    ['the trumpet', { x: 2.1, z: -1.5 }],
+  ])('lets Bit stand at %s', (_, spot) => {
+    expect(last(findRoute({ x: 2.4, z: 0.6 }, spot, BODY_RADIUS, solid('living', shut)))).toEqual(spot);
+  });
+});
